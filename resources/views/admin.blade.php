@@ -9,6 +9,7 @@
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <link rel="icon" type="image/png" href="{{ asset('images/camerawowo.png') }}">
 </head>
 
 <body class="bg-[#E6E1D6] min-h-screen">
@@ -24,18 +25,18 @@
 
         <div class="flex items-center gap-2">
             <a href="/admin" class="px-4 py-2 text-black font-semibold text-lg font-mono hover:text-gray-700 hover:underline">
-                Daftar akun
+                Tabel akun
             </a>
             <a href="/profile" class="px-4 py-2 text-black font-semibold text-lg font-mono hover:text-gray-700 hover:underline">
                 Profil
             </a>
-            <a href="/pesan" class="px-4 py-2 text-black font-bold text-lg font-mono hover:underline">
+            <!-- <a href="/pesan" class="px-4 py-2 text-black font-bold text-lg font-mono hover:underline">
                 Kotak pesan
-            </a>
+            </a> -->
         </div>
 
         <div class="flex gap-4">
-            <button id="btnLogout" class="px-4 py-1.5 border border-gray-400 rounded-md text-gray-700 hover:bg-gray-200 transition-colors font-semibold text-sm">
+            <button id="btnLogout" class="px-4 py-2 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors bg-[#FBF6EA]">
                 Keluar
             </button>
         </div>
@@ -127,7 +128,16 @@
                             </div>
                             <div>
                                 <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Password</label>
-                                <input type="password" id="addPassword" class="field-line w-full h-1/2">
+                                <div class="relative">
+                                    <input type="password" id="addPassword" class="field-line w-full pr-8">
+
+                                    <button type="button" onclick="togglePassword('addPassword', this)" class="absolute inset-y-0 right-0 flex items-center pr-2 text-gray-500 hover:text-gray-700 focus:outline-none">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                    </button>
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Role</label>
@@ -240,6 +250,8 @@
         </div>
 
         <script>
+            const API_URL = "{{ url('/api') }}";
+
             const token = localStorage.getItem('token_v');
             const tabelUsers = document.getElementById('tabelUsers');
             const pesanSistem = document.getElementById('pesanSistem');
@@ -250,35 +262,37 @@
             if (!token) {
                 window.location.href = '/login';
             } else {
-                fetch('http://127.0.0.1:8000/api/profil', {
+                fetch(`${API_URL}/profil`, {
                         headers: {
                             'Authorization': 'Bearer ' + token,
                             'Accept': 'application/json'
                         }
                     })
                     .then(res => res.json())
-                    .then(user => {
-                        if (user.role !== 'admin') {
+                    .then(response => {
+                        const userData = response.user ? response.user : response;
+
+                        if (userData.role !== 'admin') {
                             window.location.href = '/index';
                         } else {
-                            myUserId = user.id;
+                            myUserId = userData.id;
 
-                            document.getElementById('welcomeText').innerText = `Halo, ${user.name || 'Admin'}!`;
+                            document.getElementById('welcomeText').innerText = `Halo, ${userData.name || 'Admin'}!`;
                             const avatarImg = document.getElementById('indexAvatarImg');
                             const avatarText = document.getElementById('indexAvatarText');
                             const avatarWadah = avatarImg.parentElement;
 
-                            if (user.foto) {
-                                avatarImg.src = 'http://127.0.0.1:8000/storage/' + user.foto;
+                            if (userData.foto) {
+                                avatarImg.src = 'http://127.0.0.1:8000/storage/' + userData.foto;
                                 avatarImg.classList.remove('hidden');
                                 avatarText.classList.add('hidden');
 
                                 avatarWadah.className = "w-12 h-12 rounded-full border-2 border-[#2B2318] flex items-center justify-center overflow-hidden shadow bg-white";
                             } else {
-                                avatarText.innerText = (user.name || 'A').charAt(0).toUpperCase();
+                                avatarText.innerText = (userData.name || 'A').charAt(0).toUpperCase();
                                 avatarImg.classList.add('hidden');
                                 avatarText.classList.remove('hidden');
-                                const warnaRetro = getRetroColor(user.name);
+                                const warnaRetro = getRetroColor(userData.name);
                                 avatarWadah.className = `w-12 h-12 rounded-full border-2 border-[#2B2318] text-black font-bold flex items-center justify-center overflow-hidden shadow ${warnaRetro}`;
                             }
                             tarikDataWarga();
@@ -300,7 +314,7 @@
                 currentSearch = search;
 
                 try {
-                    const url = `http://127.0.0.1:8000/api/admin/users?page=${page}&search=${encodeURIComponent(search)}&sort_by=${currentSortBy}&sort_dir=${currentSortDir}`;
+                    const url = `${API_URL}/admin/users?page=${page}&search=${encodeURIComponent(search)}&sort_by=${currentSortBy}&sort_dir=${currentSortDir}`;
                     const res = await fetch(url, {
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -343,8 +357,8 @@
             document.getElementById('searchInput').addEventListener('input', function(e) {
                 clearTimeout(searchTimeout);
                 const query = e.target.value.trim();
-                
-                    tarikDataWarga(1, query);
+
+                tarikDataWarga(1, query);
             });
 
             function cetakTabel(users) {
@@ -398,7 +412,7 @@
                 }
 
                 try {
-                    const res = await fetch(`http://127.0.0.1:8000/api/admin/users/${id}/role`, {
+                    const res = await fetch(`${API_URL}/admin/users/${id}/role`, {
                         method: 'PUT',
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -412,11 +426,11 @@
                     const data = await res.json();
 
                     if (res.ok) {
-                       if(id === myUserId && roleBaru == 'user'){
-                        alert('Role anda diubah menjadi user!');
-                        window.location.href = '/index';
-                        return;
-                       }
+                        if (id === myUserId && roleBaru == 'user') {
+                            alert('Role anda diubah menjadi user!');
+                            window.location.href = '/index';
+                            return;
+                        }
                     } else {
                         tampilkanPesan(data.message, 'text-red-700');
                     }
@@ -429,7 +443,7 @@
                 if (!confirm('Hapus akun ini secara permanen?')) return;
 
                 try {
-                    const res = await fetch(`http://127.0.0.1:8000/api/admin/users/${id}`, {
+                    const res = await fetch(`${API_URL}/admin/users/${id}`, {
                         method: 'DELETE',
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -453,7 +467,7 @@
                 if (!confirm('Yakin ingin mereset sandi menjadi "Sandibaru123" ?')) return;
 
                 try {
-                    const res = await fetch(`http://127.0.0.1:8000/api/admin/users/${id}/password-reset`, {
+                    const res = await fetch(`${API_URL}/admin/users/${id}/password-reset`, {
                         method: 'PUT',
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -577,7 +591,7 @@
                 btnSimpanWarga.innerText = "Menyimpan...";
 
                 try {
-                    const res = await fetch('http://127.0.0.1:8000/api/admin/users', {
+                    const res = await fetch(`${API_URL}/admin/users`, {
                         method: 'POST',
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -674,7 +688,7 @@
 
             document.getElementById('btnLogout').addEventListener('click', async () => {
                 try {
-                    await fetch('http://127.0.0.1:8000/api/logout', {
+                    await fetch(`${API_URL}/logout`, {
                         method: 'POST',
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -775,7 +789,7 @@
                 btn.innerText = "Menyimpan...";
 
                 try {
-                    const res = await fetch(`http://127.0.0.1:8000/api/admin/users/${id}`, {
+                    const res = await fetch(`${API_URL}/admin/users/${id}`, {
                         method: 'PUT',
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -834,6 +848,29 @@
                 ];
                 const charCode = (name || 'U').toUpperCase().charCodeAt(0);
                 return colors[charCode % colors.length];
+            }
+
+            function togglePassword(inputId, btn) {
+                const input = document.getElementById(inputId);
+
+                const eyeOpen = `
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>`;
+
+                const eyeClosed = `
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+            </svg>`;
+
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    btn.innerHTML = eyeClosed;
+                } else {
+                    input.type = 'password';
+                    btn.innerHTML = eyeOpen;
+                }
             }
         </script>
 </body>

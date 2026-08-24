@@ -9,6 +9,12 @@
     <script src="https://www.google.com/recaptcha/api.js" async defer></script>
     <link rel="icon" type="image/png" href="{{ asset('images/camerawowo.png') }}">
 </head>
+<style>
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
+</style>
 
 <body class="bg-[#E6E1D6] flex items-center justify-center h-screen">
 
@@ -34,8 +40,17 @@
 
             <div id="wadahPassword">
                 <label for="password" class="block text-sm font-medium text-gray-800">Password</label>
-                <input type="password" id="password" name="password"
-                    class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+                <div class="relative mt-1">
+                    <input type="password" id="password" name="password"
+                        class="block w-full px-3 py-2 pr-10 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500">
+
+                    <button type="button" onclick="togglePassword('password', this)" class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-gray-700 focus:outline-none">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                    </button>
+                </div>
                 <p class="text-sm font-small text-gray-500 mt-1">lupa password? <a href="/forgotpw" class="text-blue-500 hover:text-blue-800">klik disini</a></p>
             </div>
 
@@ -72,6 +87,8 @@
     </div>
 
     <script>
+        const API_URL = "{{ url('/api') }}";
+
         const token = localStorage.getItem('token_v');
         if (token) {
             window.location.href = '/index';
@@ -90,6 +107,7 @@
         const tabPassword = document.getElementById('tabPassword');
         const tabOtp = document.getElementById('tabOtp');
         const wadahPassword = document.getElementById('wadahPassword');
+
         tabPassword.addEventListener('click', () => {
             tabPassword.className = "flex-1 py-2 text-sm font-bold text-black border-b-2 border-black";
             tabOtp.className = "flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 border-b-0";
@@ -123,7 +141,7 @@
             btnPassword.disabled = true;
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/login', {
+                const res = await fetch(`${API_URL}/login`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -156,15 +174,12 @@
                     }
                 } else {
                     let pesanerror = data.message;
-
                     if (data.errors) {
                         pesanerror = Object.values(data.errors).flat().join('<br>');
                     }
-
-                    const pesanSistem = document.getElementById('pesanSistem');
                     pesanSistem.innerHTML = pesanerror;
                     pesanSistem.classList.remove('hidden');
-                    pesanSistem.classList.add('text-red-700');
+                    pesanSistem.className = "mt-4 text-center text-sm text-red-700 block font-bold";
                     grecaptcha.reset();
                 }
             } catch (err) {
@@ -192,7 +207,7 @@
             btnOtp.disabled = true;
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/login/request-otp', {
+                const res = await fetch(`${API_URL}/login/request-otp`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -213,13 +228,17 @@
                     pesanSistem.innerHTML = data.message;
                     pesanSistem.className = "mt-4 text-center text-sm text-green-600 block font-bold";
                 } else {
-                    pesanSistem.innerHTML = data.message;
-                    pesanSistem.className = "mt-4 text-center text-sm text-red-600 block";
+                    let pesanerror = data.message;
+                    if (data.errors) {
+                        pesanerror = Object.values(data.errors).flat().join('<br>');
+                    }
+                    pesanSistem.innerHTML = pesanerror;
+                    pesanSistem.className = "mt-4 text-center text-sm text-red-700 block font-bold";
                     grecaptcha.reset();
                 }
             } catch (err) {
                 pesanSistem.innerHTML = "Server error atau mati.";
-                pesanSistem.className = "mt-4 text-center text-sm text-red-600 block";
+                pesanSistem.className = "mt-4 text-center text-sm text-red-600 block font-bold";
                 grecaptcha.reset();
             } finally {
                 btnOtp.innerHTML = "Kirim Kode OTP";
@@ -237,7 +256,7 @@
             btnVerify.disabled = true;
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/login/verify-otp', {
+                const res = await fetch(`${API_URL}/login/verify-otp`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -250,7 +269,8 @@
                 });
 
                 if (res.status === 429) {
-                    alert('Terlalu banyak percobaan! Silahkan tunggu 5 menit.');
+                    pesanSistem.innerHTML = 'Terlalu banyak percobaan! Silahkan tunggu 5 menit.';
+                    pesanSistem.className = "mt-4 text-center text-sm text-red-700 block font-bold";
                     return;
                 }
 
@@ -267,16 +287,39 @@
                     }
                 } else {
                     pesanSistem.innerHTML = (data.message || "Kode OTP tidak valid.");
-                    pesanSistem.className = "mt-4 text-center text-sm text-red-600 block";
+                    pesanSistem.className = "mt-4 text-center text-sm text-red-700 block font-bold";
                 }
             } catch (err) {
                 pesanSistem.innerHTML = "Terjadi kesalahan.";
-                pesanSistem.className = "mt-4 text-center text-sm text-red-600 block";
+                pesanSistem.className = "mt-4 text-center text-sm text-red-700 block font-bold";
             } finally {
                 btnVerify.innerHTML = "Verifikasi & Masuk";
                 btnVerify.disabled = false;
             }
         });
+
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+
+            const eyeOpen = `
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>`;
+
+            const eyeClosed = `
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+            </svg>`;
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.innerHTML = eyeClosed;
+            } else {
+                input.type = 'password';
+                btn.innerHTML = eyeOpen;
+            }
+        }
     </script>
 </body>
 

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Laporan - Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/png" href="{{ asset('images/camerawowo.png') }}">
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -127,6 +128,8 @@
     </div>
 
     <script>
+        const API_URL = "{{ url('/api') }}";
+
         const token = localStorage.getItem('token_v');
         let allLaporans = [];
         let filteredLaporans = [];
@@ -136,7 +139,7 @@
         if (!token) {
             window.location.href = '/login';
         } else {
-            fetch('http://127.0.0.1:8000/api/profil', {
+            fetch(`${API_URL}/profil`, {
                     headers: {
                         'Authorization': 'Bearer ' + token,
                         'Accept': 'application/json'
@@ -176,7 +179,7 @@
 
         async function muatLaporan() {
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/admin/laporan', {
+                const res = await fetch(`${API_URL}/admin/laporan`, {
                     headers: {
                         'Authorization': 'Bearer ' + token,
                         'Accept': 'application/json'
@@ -231,7 +234,11 @@
                     </tr>`;
             } else {
                 paginatedItems.forEach(l => {
-                    const user = l.user || { name: 'Anonim', email: '-', foto: null };
+                    const user = l.user || {
+                        name: 'Anonim',
+                        email: '-',
+                        foto: null
+                    };
                     const warnaWarga = getRetroColor(user.name);
 
                     const fotoHTML = user.foto ?
@@ -311,7 +318,7 @@
 
         btnBatalBalas.addEventListener('click', () => {
             modalBalas.classList.add('hidden');
-            muatLaporan(); 
+            muatLaporan();
         });
 
         function gantiStatusLaporan(id, status) {
@@ -345,7 +352,7 @@
 
         async function eksekusiUpdateStatus(id, status, balasan) {
             try {
-                const res = await fetch(`http://127.0.0.1:8000/api/admin/laporan/${id}/status`, {
+                const res = await fetch(`${API_URL}/admin/laporan/${id}/status`, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -376,7 +383,7 @@
         async function hapusLaporan(id) {
             if (!confirm('Apakah kamu yakin ingin menghapus laporan ini?')) return;
             try {
-                const res = await fetch(`http://127.0.0.1:8000/api/admin/laporan/${id}`, {
+                const res = await fetch(`${API_URL}/admin/laporan/${id}`, {
                     method: 'DELETE',
                     headers: {
                         'Authorization': 'Bearer ' + token,
@@ -416,7 +423,7 @@
 
         document.getElementById('btnLogout').addEventListener('click', async () => {
             try {
-                await fetch('http://127.0.0.1:8000/api/logout', {
+                await fetch(`${API_URL}/logout`, {
                     method: 'POST',
                     headers: {
                         'Authorization': 'Bearer ' + token,

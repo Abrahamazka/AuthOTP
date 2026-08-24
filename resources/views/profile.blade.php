@@ -6,6 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil Saya</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/png" href="{{ asset('images/camerawowo.png') }}">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
     <style>
         html::-webkit-scrollbar,
         body::-webkit-scrollbar {
@@ -17,7 +22,38 @@
             -ms-overflow-style: none;
             scrollbar-width: none;
         }
+
+        .select2-container .select2-selection--single {
+            height: 38px !important;
+            border: 2px solid #2B2318 !important;
+            border-radius: 0 !important;
+            background-color: #ffffff !important;
+            display: flex !important;
+            align-items: center !important;
+            font-size: 0.75rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+        }
+
+        .select2-dropdown {
+            border: 2px solid #2B2318 !important;
+            border-radius: 0 !important;
+            font-size: 0.75rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+        }
+
+        .select2-search__field {
+            outline: none !important;
+            border: 2px solid #2B2318 !important;
+            text-transform: uppercase !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px !important;
+        }
     </style>
+
 </head>
 
 <body class="bg-[#E6E1D6] min-h-screen p-8">
@@ -27,9 +63,10 @@
         <div class="p-8">
             <div class="flex justify-end w-full mb-4">
                 <a href="#" id="btnKembali" class="px-4 py-2 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors bg-[#FBF6EA]">
-                    Kembali →
+                    Kembali
                 </a>
             </div>
+
             <div id="pesanSistem" class="hidden mb-6 p-3 border-2 border-[#2B2318] text-xs font-bold text-center uppercase"></div>
 
             <div class="flex flex-col items-center mb-8">
@@ -53,8 +90,8 @@
 
                 <div>
                     <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Nama Lengkap</label>
-                    <div id="namaUser" class="w-full border-2 border-[#2B2318] bg-white p-2 text-xs font-bold uppercase min-h-[36px] flex items-center"></div>
-                    <input type="text" id="inputNamaUser" class="hidden w-full border-2 border-[#2B2318] p-2 text-xs font-bold uppercase bg-white outline-none focus:bg-[#EDE0BC]">
+                    <div id="namaUser" class="w-full border-2 border-[#2B2318] bg-white p-2 text-xs font-bold    min-h-[36px] flex items-center"></div>
+                    <input type="text" id="inputNamaUser" class="hidden w-full border-2 border-[#2B2318] p-2 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC]">
                 </div>
                 <div>
                     <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Email</label>
@@ -100,20 +137,97 @@
             </div>
 
             <div class="mt-8 pt-6 border-t-2 border-dashed border-[#2B2318]">
-                <h3 class="text-[12px] font-bold text-black uppercase tracking-widest mb-4">Ganti Password</h3>
+                <h3 class="text-[12px] font-bold text-black uppercase tracking-widest mb-4">Ganti Email Akun</h3>
 
+                <div id="wadahMintaOtp" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Password Saat Ini</label>
+                            <div class="relative flex items-center">
+                                <input type="password" id="emailCurrentPassword" class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors" placeholder="••••••••">
+                                <button type="button" onclick="togglePassword('emailCurrentPassword', this)" class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318] focus:outline-none">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Email Baru</label>
+                            <input type="email" id="emailBaru" class="w-full border-2 border-[#2B2318] p-2 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors" placeholder="emailbaru@gmail.com">
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button id="btnKirimOtp" type="button" class="px-6 py-2 border-2 border-[#2B2318] bg-yellow-400 text-black text-xs font-bold uppercase hover:bg-yellow-500 transition-colors">
+                            Kirim Kode OTP
+                        </button>
+                    </div>
+                </div>
+
+                <div id="wadahVerifikasiOtp" class="hidden space-y-4">
+                    <div class="bg-[#EDE0BC] border-2 border-[#2B2318] p-3 text-center text-xs font-bold text-gray-800">
+                        Kode OTP telah dikirim ke: <span id="tampilEmailTujuan" class="text-blue-700 underline font-extrabold"></span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1 text-center">Masukkan 8 Digit Kode OTP</label>
+                        <input type="text" id="inputOtp" maxlength="8" class="w-48 mx-auto block text-center tracking-[0.5em] text-lg font-extrabold border-2 border-[#2B2318] p-2 bg-white outline-none focus:bg-[#EDE0BC]" placeholder="12345678">
+                    </div>
+
+                    <div class="flex justify-between items-center">
+                        <button id="btnBatalOtp" type="button" class="text-xs font-bold underline hover:text-red-600 uppercase">
+                            Batal
+                        </button>
+
+                        <button id="btnVerifikasiOtp" type="button" class="px-6 py-2 border-2 border-[#2B2318] bg-green-400 text-black text-xs font-bold uppercase hover:bg-green-500 transition-colors">
+                            Verifikasi & Simpan Email
+                        </button>
+                    </div>
+                </div>
+
+                <div id="pesanEmail" class="hidden mt-4 text-xs font-bold text-center uppercase p-2 border-2 border-[#2B2318]"></div>
+            </div>
+
+            <div class="mt-8 pt-6 border-t-2 border-dashed border-[#2B2318]">
+                <h3 class="text-[12px] font-bold text-black uppercase tracking-widest mb-4">Ganti Password</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                     <div class="sm:col-span-2">
                         <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Password Saat Ini</label>
-                        <input type="password" id="currentPassword" class="w-full border-2 border-[#2B2318] p-2 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors">
+                        <div class="relative flex items-center">
+                            <input type="password" id="currentPassword" class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors">
+                            <button type="button" onclick="togglePassword('currentPassword', this)" class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318] focus:outline-none">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Password Baru</label>
-                        <input type="password" id="newPassword" class="w-full border-2 border-[#2B2318] p-2 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors">
+                        <div class="relative flex items-center">
+                            <input type="password" id="newPassword" class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors">
+                            <button type="button" onclick="togglePassword('newPassword', this)" class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318] focus:outline-none">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-[10px] uppercase tracking-widest text-[#8A7F5E] mb-1">Konfirmasi Password Baru</label>
-                        <input type="password" id="newPassword_confirmation" class="w-full border-2 border-[#2B2318] p-2 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors">
+                        <div class="relative flex items-center">
+                            <input type="password" id="newPassword_confirmation" class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC] transition-colors">
+                            <button type="button" onclick="togglePassword('newPassword_confirmation', this)" class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318] focus:outline-none">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -130,6 +244,7 @@
     </div>
 
     <script>
+        const API_URL = "{{ url('/api') }}";
         const token = localStorage.getItem('token_v');
 
         const btnEdit = document.getElementById('btnEdit');
@@ -173,7 +288,7 @@
         }
 
         function loadDataProfil() {
-            fetch('http://127.0.0.1:8000/api/profil', {
+            fetch(`${API_URL}/profil`, {
                     headers: {
                         'Authorization': 'Bearer ' + token,
                         'Accept': 'application/json'
@@ -183,7 +298,9 @@
                     if (!res.ok) throw new Error('Unauthenticated');
                     return res.json();
                 })
-                .then(user => {
+                .then(response => {
+                    const user = response.user ? response.user : response;
+
                     txtNama.innerText = user.name || '-';
                     document.getElementById('emailUser').innerText = user.email || '-';
                     txtProvinsi.innerText = user.provinsi || '-';
@@ -192,7 +309,7 @@
                     txtKelurahan.innerText = user.kelurahan || '-';
 
                     if (user.foto) {
-                        avatarImg.src = 'http://127.0.0.1:8000/storage/' + user.foto;
+                        avatarImg.src = `/storage/${user.foto}`;
                         avatarImg.classList.remove('hidden');
                         avatarText.classList.add('hidden');
                         btnHapusFoto.classList.remove('hidden');
@@ -207,6 +324,7 @@
                         const warnaWadah = getRetroColor(user.name);
                         document.getElementById('avatarWadah').className = `w-24 h-24 rounded-full border-2 border-[#2B2318] flex items-center justify-center text-3xl font-bold text-black shadow-sm overflow-hidden relative ${warnaWadah}`;
                     }
+
                     const btnKembali = document.getElementById('btnKembali');
                     if (btnKembali) {
                         if (user.role === 'admin') {
@@ -238,72 +356,89 @@
             btnEdit.classList.toggle('hidden', isEditing);
             wadahSimpan.classList.toggle('hidden', !isEditing);
             pesanSistem.classList.add('hidden');
-        }
 
-        function loadProvinces() {
-            inpProvinsi.innerHTML = `<option value="${txtProvinsi.innerText}">-- ${txtProvinsi.innerText} --</option>`;
-            fetch(`${apiWilayah}/provinces.json`)
-                .then(res => res.json())
-                .then(data => {
-                    data.forEach(prov => {
-                        inpProvinsi.innerHTML += `<option value="${prov.name}" data-id="${prov.id}">${prov.name}</option>`;
-                    });
+            if (isEditing) {
+                $('#inputProvinsi, #inputKota, #inputKecamatan, #inputKelurahan').select2({
+                    width: '100%'
                 });
+            } else {
+                if ($('#inputProvinsi').hasClass("select2-hidden-accessible")) {
+                    $('#inputProvinsi, #inputKota, #inputKecamatan, #inputKelurahan').select2('destroy');
+                }
+            }
         }
 
-        inpProvinsi.addEventListener('change', function() {
-            const id = this.options[this.selectedIndex].getAttribute('data-id');
-            inpKota.innerHTML = '<option value="">Memuat Kota...</option>';
-            inpKecamatan.innerHTML = '';
-            inpKelurahan.innerHTML = '';
+        $('#inputProvinsi').on('change', function() {
+            let idProv = $(this).find(':selected').data('id');
+            if (!idProv) return;
 
-            if (!id) return;
+            $('#inputKota').html('<option value="">Loading...</option>');
+            $('#inputKecamatan, #inputKelurahan').html('<option value="">Pilih...</option>');
 
-            fetch(`${apiWilayah}/regencies/${id}.json`)
+            fetch(`${apiWilayah}/regencies/${idProv}.json`)
                 .then(res => res.json())
                 .then(data => {
-                    inpKota.innerHTML = '<option value="">- Pilih Kota -</option>';
+                    let options = '<option value="">Pilih Kota...</option>';
                     data.forEach(kota => {
-                        inpKota.innerHTML += `<option value="${kota.name}" data-id="${kota.id}">${kota.name}</option>`;
+                        options += `<option value="${kota.name}" data-id="${kota.id}">${kota.name}</option>`;
                     });
+                    $('#inputKota').html(options).trigger('change.select2');
                 });
         });
 
-        inpKota.addEventListener('change', function() {
-            const id = this.options[this.selectedIndex].getAttribute('data-id');
-            inpKecamatan.innerHTML = '<option value="">Memuat Kecamatan...</option>';
-            inpKelurahan.innerHTML = '';
+        $('#inputKota').on('change', function() {
+            let idKota = $(this).find(':selected').data('id');
+            if (!idKota) return;
 
-            fetch(`${apiWilayah}/districts/${id}.json`)
+            $('#inputKecamatan').html('<option value="">Loading...</option>');
+            $('#inputKelurahan').html('<option value="">Pilih...</option>');
+
+            fetch(`${apiWilayah}/districts/${idKota}.json`)
                 .then(res => res.json())
                 .then(data => {
-                    inpKecamatan.innerHTML = '<option value="">- Pilih Kecamatan -</option>';
+                    let options = '<option value="">Pilih Kecamatan...</option>';
                     data.forEach(kec => {
-                        inpKecamatan.innerHTML += `<option value="${kec.name}" data-id="${kec.id}">${kec.name}</option>`;
+                        options += `<option value="${kec.name}" data-id="${kec.id}">${kec.name}</option>`;
                     });
+                    $('#inputKecamatan').html(options).trigger('change.select2');
                 });
         });
 
-        inpKecamatan.addEventListener('change', function() {
-            const id = this.options[this.selectedIndex].getAttribute('data-id');
-            inpKelurahan.innerHTML = '<option value="">Memuat Kelurahan...</option>';
+        $('#inputKecamatan').on('change', function() {
+            let idKec = $(this).find(':selected').data('id');
+            if (!idKec) return;
 
-            fetch(`${apiWilayah}/villages/${id}.json`)
+            $('#inputKelurahan').html('<option value="">Loading...</option>');
+
+            fetch(`${apiWilayah}/villages/${idKec}.json`)
                 .then(res => res.json())
                 .then(data => {
-                    inpKelurahan.innerHTML = '<option value="">- Pilih Kelurahan -</option>';
+                    let options = '<option value="">Pilih Kelurahan...</option>';
                     data.forEach(kel => {
-                        inpKelurahan.innerHTML += `<option value="${kel.name}" data-id="${kel.id}">${kel.name}</option>`;
+                        options += `<option value="${kel.name}" data-id="${kel.id}">${kel.name}</option>`;
                     });
+                    $('#inputKelurahan').html(options).trigger('change.select2');
                 });
         });
+
         btnEdit.addEventListener('click', () => {
             inpNama.value = txtNama.innerText !== '-' ? txtNama.innerText : '';
 
-            loadProvinces();
-            inpKota.innerHTML = `<option value="${txtKota.innerText}">${txtKota.innerText}</option>`;
-            inpKecamatan.innerHTML = `<option value="${txtKecamatan.innerText}">${txtKecamatan.innerText}</option>`;
-            inpKelurahan.innerHTML = `<option value="${txtKelurahan.innerText}">${txtKelurahan.innerText}</option>`;
+            $('#inputProvinsi').html(`<option value="${txtProvinsi.innerText}">${txtProvinsi.innerText}</option>`);
+            $('#inputKota').html(`<option value="${txtKota.innerText}">${txtKota.innerText}</option>`);
+            $('#inputKecamatan').html(`<option value="${txtKecamatan.innerText}">${txtKecamatan.innerText}</option>`);
+            $('#inputKelurahan').html(`<option value="${txtKelurahan.innerText}">${txtKelurahan.innerText}</option>`);
+
+            fetch(`${apiWilayah}/provinces.json`)
+                .then(res => res.json())
+                .then(data => {
+                    let options = `<option value="">Pilih Provinsi...</option>`;
+                    data.forEach(prov => {
+                        let selected = (prov.name === txtProvinsi.innerText) ? 'selected' : '';
+                        options += `<option value="${prov.name}" data-id="${prov.id}" ${selected}>${prov.name}</option>`;
+                    });
+                    $('#inputProvinsi').html(options).trigger('change.select2');
+                });
 
             toggleEditMode(true);
         });
@@ -317,7 +452,7 @@
             btnSimpan.disabled = true;
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/profil/update', {
+                const res = await fetch(`${API_URL}/profil/update`, {
                     method: 'PUT',
                     headers: {
                         'Authorization': 'Bearer ' + token,
@@ -352,6 +487,7 @@
                 btnSimpan.disabled = false;
             }
         });
+
         fotoInput.addEventListener('change', async function() {
             const file = this.files[0];
             if (!file) return;
@@ -364,7 +500,7 @@
             pesanSistem.classList.remove('hidden');
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/profil/foto', {
+                const res = await fetch(`${API_URL}/profil/foto`, {
                     method: 'POST',
                     headers: {
                         'Authorization': 'Bearer ' + token,
@@ -391,6 +527,7 @@
                 pesanSistem.className = "mb-4 p-3 rounded-lg text-sm font-bold text-center bg-red-100 text-red-700 block";
             }
         });
+
         btnHapusFoto.addEventListener('click', async () => {
             if (!confirm('Yakin ingin menghapus foto profil?')) return;
 
@@ -399,7 +536,7 @@
             pesanSistem.classList.remove('hidden');
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/profil/foto', {
+                const res = await fetch(`${API_URL}/profil/foto`, {
                     method: 'DELETE',
                     headers: {
                         'Authorization': 'Bearer ' + token,
@@ -422,6 +559,120 @@
                 pesanSistem.className = "mb-4 p-3 rounded-lg text-sm font-bold text-center bg-red-100 text-red-700 block";
             }
         });
+
+        const wadahMintaOtp = document.getElementById('wadahMintaOtp');
+        const wadahVerifikasiOtp = document.getElementById('wadahVerifikasiOtp');
+        const btnKirimOtp = document.getElementById('btnKirimOtp');
+        const btnVerifikasiOtp = document.getElementById('btnVerifikasiOtp');
+        const btnBatalOtp = document.getElementById('btnBatalOtp');
+
+        function tampilkanPesanEmail(teks, classWarna) {
+            const pesanBox = document.getElementById('pesanEmail');
+            pesanBox.innerHTML = teks;
+            pesanBox.className = `mt-4 text-xs font-bold text-center uppercase p-2 block border-2 border-[#2B2318] ${classWarna}`;
+            setTimeout(() => pesanBox.classList.add('hidden'), 5000);
+        }
+
+        btnKirimOtp.addEventListener('click', async () => {
+            const currentPassword = document.getElementById('emailCurrentPassword').value;
+            const newEmail = document.getElementById('emailBaru').value.trim();
+
+            if (!currentPassword || !newEmail) {
+                tampilkanPesanEmail('Password saat ini dan email baru wajib diisi!', 'bg-red-100 text-red-700');
+                return;
+            }
+
+            btnKirimOtp.disabled = true;
+            btnKirimOtp.innerText = 'Mengirim OTP...';
+
+            try {
+                const res = await fetch(`${API_URL}/profil/email/request-otp`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + token,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        current_password: currentPassword,
+                        new_email: newEmail
+                    })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    tampilkanPesanEmail(data.message, 'bg-green-100 text-green-700');
+                    document.getElementById('tampilEmailTujuan').innerText = newEmail;
+
+                    wadahMintaOtp.classList.add('hidden');
+                    wadahVerifikasiOtp.classList.remove('hidden');
+                } else {
+                    const errDetail = data.errors ? Object.values(data.errors).flat().join('<br>') : data.message;
+                    tampilkanPesanEmail(errDetail, 'bg-red-100 text-red-700');
+                }
+            } catch (err) {
+                tampilkanPesanEmail('Terjadi kesalahan koneksi server.', 'bg-red-100 text-red-700');
+            } finally {
+                btnKirimOtp.disabled = false;
+                btnKirimOtp.innerText = 'Kirim Kode OTP';
+            }
+        });
+
+        btnVerifikasiOtp.addEventListener('click', async () => {
+            const otp = document.getElementById('inputOtp').value.trim();
+
+            if (!otp || otp.length !== 8) {
+                tampilkanPesanEmail('Masukkan 8 digit kode OTP dengan benar!', 'bg-red-100 text-red-700');
+                return;
+            }
+
+            btnVerifikasiOtp.disabled = true;
+            btnVerifikasiOtp.innerText = 'Memverifikasi...';
+
+            try {
+                const res = await fetch(`${API_URL}/profil/email/verify-otp`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + token,
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        otp: otp
+                    })
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    tampilkanPesanEmail(data.message, 'bg-green-100 text-green-700');
+
+                    document.getElementById('emailUser').innerText = data.new_email;
+                    document.getElementById('emailCurrentPassword').value = '';
+                    document.getElementById('emailBaru').value = '';
+                    document.getElementById('inputOtp').value = '';
+
+                    wadahVerifikasiOtp.classList.add('hidden');
+                    wadahMintaOtp.classList.remove('hidden');
+                } else {
+                    const errDetail = data.errors ? Object.values(data.errors).flat().join('<br>') : data.message;
+                    tampilkanPesanEmail(errDetail, 'bg-red-100 text-red-700');
+                }
+            } catch (err) {
+                tampilkanPesanEmail('Terjadi kesalahan koneksi server.', 'bg-red-100 text-red-700');
+            } finally {
+                btnVerifikasiOtp.disabled = false;
+                btnVerifikasiOtp.innerText = 'Verifikasi & Simpan Email';
+            }
+        });
+
+        btnBatalOtp.addEventListener('click', () => {
+            document.getElementById('inputOtp').value = '';
+            wadahVerifikasiOtp.classList.add('hidden');
+            wadahMintaOtp.classList.remove('hidden');
+        });
+
         document.getElementById('btnGantiPassword').addEventListener('click', async () => {
             const currentPassword = document.getElementById('currentPassword').value;
             const newPassword = document.getElementById('newPassword').value;
@@ -433,11 +684,21 @@
                 return;
             }
 
+            if (currentPassword === newPassword) {
+                tampilkanPesanPw('Password baru tidak boleh sama dengan password saat ini!', 'bg-red-100 text-red-700');
+                return;
+            }
+
+            if (newPassword !== newPasswordConfirmation) {
+                tampilkanPesanPw('Konfirmasi password baru tidak cocok!', 'bg-red-100 text-red-700');
+                return;
+            }
+
             btn.disabled = true;
             btn.innerText = 'Menyimpan...';
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/profil/password', {
+                const res = await fetch(`${API_URL}/profil/password`, {
                     method: 'PUT',
                     headers: {
                         'Authorization': 'Bearer ' + token,
@@ -475,6 +736,29 @@
             pesanBox.innerHTML = teks;
             pesanBox.className = `mt-4 text-xs font-bold text-center uppercase p-2 block border-2 border-[#2B2318] ${classWarna}`;
             setTimeout(() => pesanBox.classList.add('hidden'), 4000);
+        }
+
+        function togglePassword(inputId, btn) {
+            const input = document.getElementById(inputId);
+
+            const eyeOpen = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>`;
+
+            const eyeClosed = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+            </svg>`;
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.innerHTML = eyeClosed;
+            } else {
+                input.type = 'password';
+                btn.innerHTML = eyeOpen;
+            }
         }
     </script>
 </body>

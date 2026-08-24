@@ -27,13 +27,13 @@
                 <img id="indexAvatarImg" src="" alt="Foto Profil" class="w-full h-full object-cover hidden">
             </div>
 
-            <span id="welcomeText" class="text-gray-800 font-mono text-sm font-medium">Selamat datang!</span>
+            <span id="welcomeText" class="text-gray-800 font-mono text-sm font-medium ">Selamat datang!</span>
         </div>
 
         <div class="flex items-center gap-3">
-            <button id="btnOpenLaporan" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-lg text-sm transition-all shadow-sm flex items-center gap-1.5">
+            <!-- <button id="btnOpenLaporan" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-lg text-sm transition-all shadow-sm flex items-center gap-1.5">
                 <span>Lapor Masalah</span>
-            </button>
+            </button> -->
 
             <a href="/profile" class="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg text-sm transition-all shadow-sm">
                 Profil
@@ -48,16 +48,16 @@
     <main class="max-w-5xl mx-auto p-6">
     </main>
 
-    <div id="modalLaporan" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden transition-opacity duration-200">
+    <!-- <div id="modalLaporan" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden transition-opacity duration-200">
         <div class="bg-white rounded-2xl border border-gray-100 shadow-2xl max-w-md w-full p-6 relative transform transition-all scale-100">
-            
+
             <button id="btnCloseLaporan" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 w-8 h-8 rounded-full flex items-center justify-center hover:bg-gray-100 transition-colors">
                 X
             </button>
 
             <div class="mb-5">
                 <h2 class="text-lg font-semibold text-gray-900 tracking-tight flex items-center gap-2">
-                Layanan Laporan Masalah
+                    Layanan Laporan Masalah
                 </h2>
                 <p class="text-xs text-gray-500 mt-1">
                     Punya keluhan, saran, atau kendala di sistem? Tuliskan pesanmu langsung ke Admin di bawah ini.
@@ -88,15 +88,16 @@
                 </div>
             </form>
         </div>
-    </div>
+    </div> -->
 
     <script>
+        const API_URL = "{{ url('/api') }}";
         const token = localStorage.getItem('token_v');
 
         if (!token) {
             window.location.href = '/login';
         } else {
-            fetch('http://127.0.0.1:8000/api/profil', {
+            fetch(`${API_URL}/profil`, {
                     headers: {
                         'Authorization': 'Bearer ' + token,
                         'Accept': 'application/json'
@@ -106,29 +107,31 @@
                     if (!res.ok) throw new Error('Unauthenticated');
                     return res.json();
                 })
-                .then(data => {
-                    if (data.role === 'admin') {
+                .then(response => {
+                    const userData = response.user ? response.user : response;
+
+                    if (userData.role === 'admin') {
                         window.location.href = '/admin';
                         return;
                     }
 
-                    document.getElementById('welcomeText').innerText = `Selamat datang, ${data.name || 'User'}!`;
+                    document.getElementById('welcomeText').innerHTML = `Selamat datang, <span class="text-[#0B5D44] font-bold">${userData.name || 'User'}!</span>`;
 
                     const avatarImg = document.getElementById('indexAvatarImg');
                     const avatarText = document.getElementById('indexAvatarText');
                     const avatarWadah = document.getElementById('avatarWadah');
 
-                    if (data.foto) {
-                        avatarImg.src = 'http://127.0.0.1:8000/storage/' + data.foto;
+                    if (userData.foto) {
+                        avatarImg.src = 'http://127.0.0.1:8000/storage/' + userData.foto;
                         avatarImg.classList.remove('hidden');
                         avatarText.classList.add('hidden');
                         avatarWadah.className = "w-11 h-11 rounded-full border border-gray-300 flex items-center justify-center overflow-hidden shadow-sm relative bg-white";
                     } else {
-                        avatarText.innerText = (data.name || 'U').charAt(0).toUpperCase();
+                        avatarText.innerText = (userData.name || 'U').charAt(0).toUpperCase();
                         avatarImg.classList.add('hidden');
                         avatarText.classList.remove('hidden');
 
-                        const warnaRetro = getRetroColor(data.name);
+                        const warnaRetro = getRetroColor(userData.name);
                         avatarWadah.className = `w-11 h-11 rounded-full border border-gray-300 flex items-center justify-center overflow-hidden shadow-sm relative text-black ${warnaRetro}`;
                     }
                 })
@@ -151,21 +154,21 @@
             return colors[charCode % colors.length];
         }
 
-        const modalLaporan = document.getElementById('modalLaporan');
-        const btnOpenLaporan = document.getElementById('btnOpenLaporan');
-        const btnCloseLaporan = document.getElementById('btnCloseLaporan');
-        const btnCancelLaporan = document.getElementById('btnCancelLaporan');
+        // const modalLaporan = document.getElementById('modalLaporan');
+        // const btnOpenLaporan = document.getElementById('btnOpenLaporan');
+        // const btnCloseLaporan = document.getElementById('btnCloseLaporan');
+        // const btnCancelLaporan = document.getElementById('btnCancelLaporan');
 
-        const openModal = () => modalLaporan.classList.remove('hidden');
-        const closeModal = () => modalLaporan.classList.add('hidden');
+        // const openModal = () => modalLaporan.classList.remove('hidden');
+        // const closeModal = () => modalLaporan.classList.add('hidden');
 
-        btnOpenLaporan.addEventListener('click', openModal);
-        btnCloseLaporan.addEventListener('click', closeModal);
-        btnCancelLaporan.addEventListener('click', closeModal);
+        // btnOpenLaporan.addEventListener('click', openModal);
+        // btnCloseLaporan.addEventListener('click', closeModal);
+        // btnCancelLaporan.addEventListener('click', closeModal);
 
-        modalLaporan.addEventListener('click', (e) => {
-            if (e.target === modalLaporan) closeModal();
-        });
+        // modalLaporan.addEventListener('click', (e) => {
+        //     if (e.target === modalLaporan) closeModal();
+        // });
 
         const btnLogout = document.getElementById('btnLogout');
         btnLogout.addEventListener('click', async () => {
@@ -173,7 +176,7 @@
             btnLogout.innerText = 'KELUAR...';
 
             try {
-                const res = await fetch('http://127.0.0.1:8000/api/logout', {
+                const res = await fetch(`${API_URL}/logout`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -197,45 +200,48 @@
             }
         });
 
-        const formLaporan = document.getElementById('formLaporan');
-        const btnKirimLaporan = document.getElementById('btnKirimLaporan');
+        // const formLaporan = document.getElementById('formLaporan');
+        // const btnKirimLaporan = document.getElementById('btnKirimLaporan');
 
-        formLaporan.addEventListener('submit', async (e) => {
-            e.preventDefault();
+        // formLaporan.addEventListener('submit', async (e) => {
+        //     e.preventDefault();
 
-            const judul = document.getElementById('judulLaporan').value;
-            const pesan = document.getElementById('pesanLaporan').value;
+        //     const judul = document.getElementById('judulLaporan').value;
+        //     const pesan = document.getElementById('pesanLaporan').value;
 
-            btnKirimLaporan.disabled = true;
-            btnKirimLaporan.innerText = 'Mengirim...';
+        //     btnKirimLaporan.disabled = true;
+        //     btnKirimLaporan.innerText = 'Mengirim...';
 
-            try {
-                const res = await fetch('http://127.0.0.1:8000/api/laporan', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'Authorization': 'Bearer ' + token
-                    },
-                    body: JSON.stringify({ judul, pesan })
-                });
+        //     try {
+        //         const res = await fetch(`${API_URL}/laporan`, {
+        //             method: 'POST',
+        //             headers: {
+        //                 'Content-Type': 'application/json',
+        //                 'Accept': 'application/json',
+        //                 'Authorization': 'Bearer ' + token
+        //             },
+        //             body: JSON.stringify({
+        //                 judul,
+        //                 pesan
+        //             })
+        //         });
 
-                const data = await res.json();
+        //         const data = await res.json();
 
-                if (res.ok) {
-                    alert('Berhasil: ' + data.message);
-                    formLaporan.reset();
-                    closeModal();
-                } else {
-                    alert('Gagal mengirim laporan: ' + (data.message || 'Terjadi kesalahan'));
-                }
-            } catch (err) {
-                alert('Terjadi kesalahan jaringan.');
-            } finally {
-                btnKirimLaporan.disabled = false;
-                btnKirimLaporan.innerText = 'Kirim Laporan';
-            }
-        });
+        //         if (res.ok) {
+        //             alert('Berhasil: ' + data.message);
+        //             formLaporan.reset();
+        //             closeModal();
+        //         } else {
+        //             alert('Gagal mengirim laporan: ' + (data.message || 'Terjadi kesalahan'));
+        //         }
+        //     } catch (err) {
+        //         alert('Terjadi kesalahan jaringan.');
+        //     } finally {
+        //         btnKirimLaporan.disabled = false;
+        //         btnKirimLaporan.innerText = 'Kirim Laporan';
+        //     }
+        // });
     </script>
 </body>
 

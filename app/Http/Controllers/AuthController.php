@@ -12,19 +12,35 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use  Illuminate\Support\Facades\Validator;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AuthController extends Controller
 {
     public function register(Request $request)
     {
         $validatedData = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => ['required', 'confirmed', Password::min(12)->mixedCase()->symbols()],
-            'provinsi' => 'required|string',
-            'kota' => 'required|string',
+            'name'      => 'required|string|max:255',
+            'email'     => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email', 'regex:/^[a-zA-Z0-9._%+-]+@(gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|icloud\.com)$/i'],
+            'password'  => ['required', 'confirmed', Password::min(12)->mixedCase()->symbols()],
+            'provinsi'  => 'required|string',
+            'kota'      => 'required|string',
             'kecamatan' => 'required|string',
             'kelurahan' => 'required|string',
+        ], [
+            'name.required'      => 'Nama lengkap wajib diisi.',
+            'email.required'     => 'Email wajib diisi.',
+            'email.email'        => 'Format email tidak valid.',
+            'email.regex'        => 'Gunakan domain email resmi (seperti @gmail.com, atau @yahoo.com).',
+            'email.unique'       => 'Email ini sudah terdaftar. Silakan gunakan email lain.',
+            'password.required'  => 'Password wajib diisi.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password.min'       => 'Password minimal harus 12 karakter.',
+            'password.mixed'     => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.symbols'   => 'Password harus mengandung setidaknya satu simbol (@, #, $, dll).',
+            'provinsi.required'  => 'Provinsi wajib dipilih.',
+            'kota.required'      => 'Kota / Kabupaten wajib dipilih.',
+            'kecamatan.required' => 'Kecamatan wajib dipilih.',
+            'kelurahan.required' => 'Kelurahan wajib dipilih.',
         ]);
 
         $validatedData['password'] = Hash::make($validatedData['password']);
@@ -36,9 +52,14 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'email' => 'required|string|email',
-            'password' => ['required'],
+            'email'                => 'required|string|email',
+            'password'             => 'required',
             'g-recaptcha-response' => 'required|string',
+        ], [
+            'email.required'                => 'Email wajib diisi.',
+            'email.email'                   => 'Format email tidak valid.',
+            'email.exists'                  => 'Email tidak terdaftar di sistem kami.',
+            'password.required'             => 'Password wajib diisi.',
         ]);
 
         $googleResponse = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
@@ -49,16 +70,17 @@ class AuthController extends Controller
         $result = $googleResponse->json();
 
         if (!($result['success'] ?? false)) {
-            return response()->json(['message' => 'Captcha salah!'], 422);
+            return response()->json(['message' => 'Captcha tidak valid atau kedaluwarsa!'], 422);
         }
 
-        $user = User::where('email', $request->email)->first();
+        $credentials = $request->only('email', 'password');
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$token = auth('api')->attempt($credentials)) {
             return response()->json(['message' => 'Email atau Password salah!'], 401);
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $user = auth('api')->user();
+
 
         return response()->json(['status' => 'sukses', 'message' => 'Login berhasil', 'token' => $token, 'user' => $user], 200);
     }
@@ -66,8 +88,12 @@ class AuthController extends Controller
     public function loginOtp(Request $request)
     {
         $request->validate([
-            'email' => 'required|string|email|exists:users,email',
+            'email'                => 'required|email|exists:users,email',
             'g-recaptcha-response' => 'required|string',
+        ], [
+            'email.required'                => 'Email wajib diisi.',
+            'email.email'                   => 'Format email tidak valid.',
+            'email.exists'                  => 'Email ini belum terdaftar. Silakan register terlebih dahulu.',
         ]);
 
         $googleResponse = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
@@ -99,6 +125,10 @@ class AuthController extends Controller
         $request->validate([
             'email' => 'required|string|email|exists:users,email',
             'g-recaptcha-response' => 'required|string',
+        ], [
+            'email.required'                => 'Email wajib diisi.',
+            'email.email'                   => 'Format email tidak valid.',
+            'email.exists'                  => 'Email ini belum terdaftar. Silakan register terlebih dahulu.',
         ]);
 
         $googleResponse = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
@@ -123,7 +153,22 @@ class AuthController extends Controller
         return response()->json(['message' => 'Cek kode OTP di email anda'], 200);
     }
 
+    public function resendOtp(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email|exists:users,email',
+        ]);
 
+        $user = User::where('email', $request->email)->first();
+
+        $otp = random_int(10000000, 99999999);
+        $hashedotp = Hash::make($otp);
+
+        Cache::put('otp_' . $user->email, $hashedotp, now()->addMinutes(1));
+        Mail::to($user->email)->send(new OtpMail($otp));
+
+        return response()->json(['status'  => 'sukses', 'message' => 'Kode OTP baru berhasil dikirim ke email Anda'], 200);
+    }
     public function verifyOtp(Request $request)
     {
         $request->validate([
@@ -141,7 +186,7 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $token = auth('api')->login($user);
 
         return response()->json(['status' => 'sukses', 'message' => 'Login berhasil', 'token' => $token, 'user' => $user], 200);
     }
@@ -153,105 +198,11 @@ class AuthController extends Controller
         return response()->json(['status' => 'sukses', 'message' => 'Logout berhasil'], 200);
     }
 
-    public function updateProfile(Request $request)
-    {
-        $user = $request->user();
-
-        $request->validate([
-            'name'      => 'required|string|max:255',
-            'provinsi'  => 'nullable|string',
-            'kota'      => 'nullable|string',
-            'kecamatan' => 'nullable|string',
-            'kelurahan' => 'nullable|string',
-        ]);
-
-        $user->name      = $request->name;
-        $user->provinsi  = $request->provinsi;
-        $user->kota      = $request->kota;
-        $user->kecamatan = $request->kecamatan;
-        $user->kelurahan = $request->kelurahan;
-
-        $user->save();
-
-        return response()->json([
-            'message' => 'Profil berhasil diperbarui!',
-            'user'    => $user
-        ], 200);
-    }
-    public function updatePassword(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'current_password' => 'required|string',
-            'new_password' => 'required|string|min:8|confirmed',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Data tidak valid!',
-                'errors'  => $validator->errors()
-            ], 422);
-        }
-
-        $user = $request->user();
-
-        if (!Hash::check($request->current_password, $user->password)) {
-            return response()->json([
-                'message' => 'Password saat ini salah!'
-            ], 400);
-        }
-
-        $user->password = Hash::make($request->new_password);
-        $user->save();
-
-        return response()->json(['message' => 'Password berhasil diperbarui!'], 200);
-    }
-
-    public function updateFoto(Request $request)
-    {
-        $user = $request->user();
-
-        $request->validate([
-            'foto' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
-        ]);
-
-        if ($request->hasFile('foto')) {
-
-            if ($user->foto) {
-                Storage::disk('public')->delete($user->foto);
-            }
-
-            $path = $request->file('foto')->store('avatars', 'public');
-
-            $user->foto = $path;
-            $user->save();
-
-            return response()->json([
-                'message'  => 'Foto profil berhasil diperbarui!',
-                'foto_url' => asset('storage/' . $user->foto)
-            ], 200);
-        }
-        return response()->json(['message' => 'Tidak ada file yang diunggah'], 400);
-    }
-    public function hapusFoto(Request $request)
-    {
-        $user = $request->user();
-
-        if ($user->foto) {
-            Storage::disk('public')->delete($user->foto);
-
-            $user->foto = null;
-            $user->save();
-
-            return response()->json(['message' => 'Foto profil berhasil dihapus!'], 200);
-        }
-
-        return response()->json(['message' => 'Tidak ada foto untuk dihapus'], 400);
-    }
     public function getAllUsers(Request $request)
     {
-        $search = $request->query('search'); 
+        $search = $request->query('search');
 
-        $sortBy = $request->query('sort_by', 'created_at'); 
+        $sortBy = $request->query('sort_by', 'created_at');
         $sortDir = $request->query('sort_dir', 'desc');
 
         $allowedSorts = ['name', 'email', 'role', 'kota'];
@@ -262,11 +213,11 @@ class AuthController extends Controller
 
         $users = User::when($search, function ($query, $search) {
             return $query->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%")
-                         ->orWhere('kota', 'like', "%{$search}%");
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('kota', 'like', "%{$search}%");
         })
-        ->orderBy($sortBy, $sortDir)
-        ->paginate(10);
+            ->orderBy($sortBy, $sortDir)
+            ->paginate(10);
         return response()->json(['message' => 'Berhasil mengambil data', 'data' => $users], 200);
     }
     public function deleteUser($id)
@@ -325,6 +276,17 @@ class AuthController extends Controller
             'kota'      => 'nullable|string',
             'kecamatan' => 'nullable|string',
             'kelurahan' => 'nullable|string',
+        ], [
+            'name.required'      => 'Nama lengkap wajib diisi.',
+            'email.required'     => 'Email wajib diisi.',
+            'email.email'        => 'Format email tidak valid.',
+            'email.unique'       => 'Email ini sudah terdaftar.',
+            'password.required'  => 'Password wajib diisi.',
+            'password.min'       => 'Password minimal harus 12 karakter.',
+            'password.mixed'     => 'Password harus mengandung kombinasi huruf besar dan huruf kecil.',
+            'password.symbols'   => 'Password harus mengandung setidaknya satu simbol (@, #, $, dll).',
+            'role.required'      => 'Role wajib dipilih.',
+            'role.in'            => 'Role hanya boleh berisi user atau admin.',
         ]);
 
         if ($validator->fails()) {
@@ -355,8 +317,8 @@ class AuthController extends Controller
         $user = User::find($id);
         if (!$user) {
             return response()->json(['message' => 'User tidak ditemukan!'], 404);
-    }
-    $validator = Validator::make($request->all(), [
+        }
+        $validator = Validator::make($request->all(), [
             'name'      => 'required|string|max:255',
             'email'     => 'required|string|email|max:255|unique:users,email,' . $id,
             'provinsi'  => 'nullable|string',
@@ -381,5 +343,5 @@ class AuthController extends Controller
         $user->save();
 
         return response()->json(['message' => 'Data user berhasil diperbarui!'], 200);
-        }
+    }
 }
