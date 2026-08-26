@@ -62,6 +62,7 @@ const handleLoginPassword = async () => {
 
         if (res.ok) {
             localStorage.setItem('JWT_T', data.token);
+            localStorage.setItem('USER_ROLE', data.user.role);
             pesanSistem.value = 'Login sukses! anda akan segera dialihkan';
             pesanTipe.value = 'sukses';
 
@@ -194,6 +195,7 @@ const handleVerifyOtp = async () => {
 
         if (res.ok) {
             localStorage.setItem('JWT_T', data.token);
+            localStorage.setItem('USER_ROLE', data.user.role);
             pesanSistem.value = 'Verifikasi OTP berhasil! akan dialihkan ke halaman utama...';
             pesanTipe.value = 'sukses';
 
@@ -212,14 +214,6 @@ const handleVerifyOtp = async () => {
         isLoading.value = false;
     }
 };
-
-
-// onMounted(() => {
-//     if (localStorage.getItem('JWT_T')) {
-//         router.push('/index');
-//         return;
-//     }
-// })
 
 onMounted(() => {
     nextTick(() => {

@@ -191,10 +191,12 @@ class AuthController extends Controller
         return response()->json(['status' => 'sukses', 'message' => 'Login berhasil', 'token' => $token, 'user' => $user], 200);
     }
 
-    public function logout(Request $request)
+    public function logout()
     {
-        $request->user()->currentAccessToken()->delete();
-
+        try {
+            auth('api')->logout();
+        } catch (\Exception $e) {
+        }
         return response()->json(['status' => 'sukses', 'message' => 'Logout berhasil'], 200);
     }
 

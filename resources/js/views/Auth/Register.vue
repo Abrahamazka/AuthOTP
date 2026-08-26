@@ -184,10 +184,6 @@ const handleRegister = async () => {
 };
 
 onMounted(async () => {
-    if (localStorage.getItem('JWT_T')) {
-        router.push('/index');
-        return;
-    }
     try {
         const res = await fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json');
         listProvinsi.value = await res.json();
