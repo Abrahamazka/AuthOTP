@@ -941,11 +941,17 @@ const handleGantiPassword = async () => {
                                         placeholder="••••••••">
                                     <button type="button" @click="showPw.emailCurrent = !showPw.emailCurrent"
                                         class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318]">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg v-if="!showPw.emailCurrent" class="w-4 h-4" fill="none"
+                                            stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                        <svg v-else class="w-4 h-4" fill="none" stroke="currentColor"
+                                            viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                         </svg>
                                     </button>
                                 </div>
@@ -971,8 +977,8 @@ const handleGantiPassword = async () => {
                     <div v-else class="space-y-4">
                         <div
                             class="bg-[#EDE0BC] border-2 border-[#2B2318] p-3 text-center text-xs font-bold text-gray-800">
-                            Kode OTP telah dikirim ke: <span
-                                class="text-blue-700 underline font-extrabold">{{ formEmail.new_email }}</span>
+                            Kode OTP telah dikirim ke: <span class="text-blue-700 underline font-extrabold">{{
+                                formEmail.new_email }}</span>
                             <div class="text-[10px] text-red-600 uppercase mt-1 tracking-wider font-extrabold">
                                 Kode hanya berlaku selama 1 menit !
                             </div>
@@ -988,7 +994,7 @@ const handleGantiPassword = async () => {
                             <div class="text-center mt-2">
                                 <span v-if="hitungMundurOtp > 0" class="text-[11px] font-bold text-gray-500 uppercase">
                                     Kirim ulang kode dalam <span class="text-black font-extrabold">{{ hitungMundurOtp
-                                    }}s</span>
+                                        }}s</span>
                                 </span>
                                 <button v-else type="button" @click="handleKirimUlangOtp" :disabled="isLoading"
                                     class="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline uppercase cursor-pointer">
@@ -1029,11 +1035,16 @@ const handleGantiPassword = async () => {
                                     class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC]">
                                 <button type="button" @click="showPw.current = !showPw.current"
                                     class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318]">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg v-if="!showPw.current" class="w-4 h-4" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                     </svg>
                                 </button>
                             </div>
@@ -1047,11 +1058,16 @@ const handleGantiPassword = async () => {
                                     class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC]">
                                 <button type="button" @click="showPw.new = !showPw.new"
                                     class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318]">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg v-if="!showPw.new" class="w-4 h-4" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                     </svg>
                                 </button>
                             </div>
@@ -1066,11 +1082,16 @@ const handleGantiPassword = async () => {
                                     class="w-full border-2 border-[#2B2318] p-2 pr-10 text-xs font-bold bg-white outline-none focus:bg-[#EDE0BC]">
                                 <button type="button" @click="showPw.confirm = !showPw.confirm"
                                     class="absolute right-3 text-[#8A7F5E] hover:text-[#2B2318]">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg v-if="!showPw.confirm" class="w-4 h-4" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
                                     </svg>
                                 </button>
                             </div>

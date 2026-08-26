@@ -88,6 +88,13 @@ class PwresetController extends Controller
         }
 
         $user = User::where('email', $email)->first();
+
+        if(Hash::check($request->password, $user->password)) {
+            return response()->json([
+                'message' => 'Password baru tidak boleh sama dengan password lama!'
+            ], 422);
+        }
+
         $user->password = Hash::make($request->password);
         $user->save();
 
