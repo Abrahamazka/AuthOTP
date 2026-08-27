@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 
 const API_URL = '/api';
@@ -183,16 +183,40 @@ const handleRegister = async () => {
     }
 };
 
+const provinsiRef = ref(null);
+const kotaRef = ref(null);
+const kecamatanRef = ref(null);
+const kelurahanRef = ref(null);
+
+const handleClickOutside = (event) => {
+    if (provinsiRef.value && !provinsiRef.value.contains(event.target)) {
+        isOpenProv.value = false;
+    }
+    if (kotaRef.value && !kotaRef.value.contains(event.target)) {
+        isOpenKota.value = false;
+    }
+    if (kecamatanRef.value && !kecamatanRef.value.contains(event.target)) {
+        isOpenKec.value = false;
+    }
+    if (kelurahanRef.value && !kelurahanRef.value.contains(event.target)) {
+        isOpenKel.value = false;
+    }
+}
+
 onMounted(async () => {
     try {
         const res = await fetch('https://www.emsifa.com/api-wilayah-indonesia/api/provinces.json');
         listProvinsi.value = await res.json();
+        document.addEventListener('click', handleClickOutside);
     } catch (err) {
         pesanSistem.value = 'Gagal mengambil data lokasi.';
         pesanTipe.value = 'error';
     }
 })
 
+onUnmounted(() => {
+    document.removeEventListener('click', handleClickOutside);
+})
 </script>
 
 
@@ -270,7 +294,7 @@ onMounted(async () => {
                         Sedang memuat data...
                     </span>
 
-                    <div class="relative">
+                    <div class="relative" ref="provinsiRef">
                         <label class="block text-xs font-medium text-gray-600 mb-1">Provinsi</label>
                         <input type="text" v-model="searchProvinsi" @focus="isOpenProv = true"
                             placeholder="Cari atau pilih Provinsi..."
@@ -286,7 +310,7 @@ onMounted(async () => {
                         </ul>
                     </div>
 
-                    <div v-if="listKota.length > 0" class="relative">
+                    <div v-if="listKota.length > 0" class="relative" ref="kotaRef">
                         <label class="block text-xs font-medium text-gray-600 mb-1">Kota/Kabupaten</label>
                         <input type="text" v-model="searchKota" @focus="isOpenKota = true"
                             placeholder="Cari Kota/Kabupaten..."
@@ -301,7 +325,7 @@ onMounted(async () => {
                         </ul>
                     </div>
 
-                    <div v-if="listKecamatan.length > 0" class="relative">
+                    <div v-if="listKecamatan.length > 0" class="relative" ref="kecamatanRef">
                         <label class="block text-xs font-medium text-gray-600 mb-1">Kecamatan</label>
                         <input type="text" v-model="searchKecamatan" @focus="isOpenKec = true"
                             placeholder="Cari Kecamatan..."
@@ -316,7 +340,7 @@ onMounted(async () => {
                         </ul>
                     </div>
 
-                    <div v-if="listKelurahan.length > 0" class="relative">
+                    <div v-if="listKelurahan.length > 0" class="relative" ref="kelurahanRef">
                         <label class="block text-xs font-medium text-gray-600 mb-1">Kelurahan/Desa</label>
                         <input type="text" v-model="searchKelurahan" @focus="isOpenKel = true"
                             placeholder="Cari Kelurahan..."

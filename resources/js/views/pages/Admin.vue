@@ -80,8 +80,361 @@ const ambilProfilAdmin = async () => {
     }
 };
 
-onMounted(() => {
-    ambilProfilAdmin();
+const tarikDataUser = async (page = 1) => {
+    isLoading.value = true;
+
+    try {
+        const query = encodeURIComponent(searchQuery.value.trim());
+        const url = `${API_URL}/admin/users?page=${page}&search=${query}&sort_by=${sortBy.value}&sort_dir=${sortDir.value}`;
+
+        const res = await fetch(url, {
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/json'
+            }
+        });
+        const json = await res.json();
+
+        if (res.ok) {
+            users.value = json.data.data || [];
+            pagination.value = {
+                current_page: json.data.current_page,
+                last_page: json.data.last_page,
+                total: json.data.total
+            };
+        } else {
+            setNotif(json.message || 'Gagal memuat data user.', 'error');
+        }
+    } catch (err) {
+        setNotif('Terjadi kesalahan koneksi ke server.', 'error');
+    } finally {
+        isLoading.value = false;
+    }
+};
+
+const handleSearch = async () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        tarikDataUser(1);
+    }, 400);
+};
+
+const ubahSort = (kolom) => {
+    if (sortBy.value === kolom) {
+        sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+    } else {
+        sortBy.value = kolom;
+        sortDir.value = 'asc';
+    }
+    tarikDataUser(1);
+};
+
+const gantiRole = async (user, roleBaru) => {
+    if (user.id === currentUser.value?.id) {
+        setNotif('Anda tidak dapat mengubah role akun Anda sendiri!', 'error');
+        tarikDataUser(pagination.value.current_page);
+        return;
+    }
+    if (!confirm(`Yakin ingin mengubah role "${user.name}" menjadi ${roleBaru.toUpperCase()}?`)) {
+        tarikDataUser(pagination.value.current_page);
+        return;
+    }
+    try {
+        const res = await fetch(`${API_URL}/admin/users/${user.id}/role`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ role: roleBaru })
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+            setNotif(data.message || 'Role berhasil diperbarui!');
+            tarikDataUser(pagination.value.current_page);
+        } else {
+            setNotif(data.message || 'Gagal mengubah Role!', 'error');
+        }
+    } catch (err) {
+        setNotif('Terjadi kesalahan koneksi ke server.', 'error');
+        tarikDataUser(pagination.value.current_page);
+    }
+};
+
+const hapusUser = async (user) => {
+    if (!confirm(`Apakah anda yakin ingin menghapus akun "${user.name}" ini secara permanen?`)) return;
+
+    try {
+        const res = await fetch(`${API_URL}/admin/users/${user.id}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/json'
+            }
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+            setNotif(data.message || 'User berhasil dihapus!');
+            tarikDataUser(pagination.value.current_page);
+        } else {
+            setNotif(data.message || 'Gagal menghapus user.', 'error');
+        }
+    } catch (err) {
+        setNotif('Terjadi error pada koneksi server.', 'error');
+    }
+};
+
+const resetSandi = async (user) => {
+    if (!confirm(`Reset password akun ${user.name} menjadi 'Sandibaru123'?`)) return;
+
+    try {
+        const res = await fetch(`${API_URL}/admin/users/${user.id}/password-reset`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Accept': 'application/json'
+            }
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+            setNotif(data.message || 'Password berhasil direset ke default!');
+        } else {
+            setNotif(data.message || 'Gagal mereset password.', 'error');
+        }
+    } catch (err) {
+        setNotif('Terjadi error pada koneksi server.', 'error');
+    }
+};
+
+const modalTambahBuka = ref(false);
+const modalEditBuka = ref(false);
+const showPassword = ref(false);
+
+const formTambah = ref({
+    name: '', email: '', password: '', role: 'user',
+    provinsi: '', kota: '', kecamatan: '', kelurahan: ''
+});
+const formEdit = ref({
+    id: '', name: '', email: '',
+    provinsi: '', kota: '', kecamatan: '', kelurahan: ''
+});
+
+const listProvinsi = ref([]);
+const listKotaTambah = ref([]);
+const listKecamatanTambah = ref([]);
+const listKelurahanTambah = ref([]);
+
+const listKotaEdit = ref([]);
+const listKecamatanEdit = ref([]);
+const listKelurahanEdit = ref([]);
+
+const tarikProvinsi = async () => {
+    if (listProvinsi.value.length === 0) {
+        try {
+            const res = await fetch(`${API_WILAYAH}/provinces.json`);
+            listProvinsi.value = await res.json();
+        } catch (err) {
+            setNotif('Gagal memuat data provinsi !', 'error');
+        }
+    }
+};
+
+const onTambahProvinsiChange = async (e) => {
+    formTambah.value.kota = '';
+    formTambah.value.kecamatan = '';
+    formTambah.value.kelurahan = '';
+    listKotaTambah.value = []; listKecamatanTambah.value = []; listKelurahanTambah.value = [];
+
+    const idProv = e.target.options[e.target.selectedIndex].dataset.id;
+    if (idProv) {
+        const res = await fetch(`${API_WILAYAH}/regencies/${idProv}.json`);
+        listKotaTambah.value = await res.json();
+    }
+};
+
+const onTambahKotaChange = async (e) => {
+    formTambah.value.kecamatan = '';
+    formTambah.value.kelurahan = '';
+    listKecamatanTambah.value = []; listKelurahanTambah.value = [];
+
+    const idKota = e.target.options[e.target.selectedIndex].dataset.id;
+    if (idKota) {
+        const res = await fetch(`${API_WILAYAH}/districts/${idKota}.json`);
+        listKecamatanTambah.value = await res.json();
+    }
+};
+
+const onTambahKecamatanChange = async (e) => {
+    formTambah.value.kelurahan = '';
+    listKelurahanTambah.value = [];
+
+    const idKec = e.target.options[e.target.selectedIndex].dataset?.id;
+    if (idKec) {
+        const res = await fetch(`${API_WILAYAH}/villages/${idKec}.json`);
+        listKelurahanTambah.value = await res.json();
+    }
+};
+
+const onEditProvinsiChange = async (e) => {
+    formEdit.value.kota = '';
+    formEdit.value.kecamatan = '';
+    formEdit.value.kelurahan = '';
+    listKotaEdit.value = []; listKecamatanEdit.value = []; listKelurahanEdit.value = [];
+
+    const idProv = e.target.options[e.target.selectedIndex]?.dataset?.id;
+    if (idProv) {
+        const res = await fetch(`${API_WILAYAH}/regencies/${idProv}.json`);
+        listKotaEdit.value = await res.json();
+    }
+};
+
+const onEditKotaChange = async (e) => {
+    formEdit.value.kecamatan = '';
+    formEdit.value.kelurahan = '';
+    listKecamatanEdit.value = []; listKelurahanEdit.value = [];
+
+    const idKota = e.target.options[e.target.selectedIndex]?.dataset?.id;
+    if (idKota) {
+        const res = await fetch(`${API_WILAYAH}/districts/${idKota}.json`);
+        listKecamatanEdit.value = await res.json();
+    }
+}
+
+const onEditKecamatanChange = async (e) => {
+    formEdit.value.kelurahan = '';
+    listKecamatanEdit.value = [];
+
+    const idKec = e.target.options[e.target.selectedIndex]?.dataset?.id;
+    if (idKec) {
+        const res = await fetch(`${API_WILAYAH}/villages/${idKec}.json`);
+        listKelurahanEdit.value = await res.json();
+    }
+}
+
+const bukaModalTambah = async () => {
+    formTambah.value = { name: '', email: '', password: '', role: 'user', provinsi: '', kota: '', kecamatan: '', kelurahan: '' };
+    listKotaTambah.value = []; listKecamatanTambah.value = []; listKelurahanTambah.value = [];
+    showPassword.value = false;
+    modalTambahBuka.value = true;
+    await tarikProvinsi();
+};
+
+const bukaModalEdit = async (user) => {
+    formEdit.value = {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        provinsi: user.provinsi || '', kota: user.kota || '', kecamatan: user.kecamatan || '', kelurahan: user.kelurahan || ''
+    };
+
+    listKotaEdit.value = []; listKecamatanEdit.value = []; listKelurahanEdit.value = [];
+    modalEditBuka.value = true;
+
+    await tarikProvinsi();
+
+    if (user.provinsi) {
+        const provId = listProvinsi.value.find(p => p.name === user.provinsi)?.id;
+        if (provId) {
+            const resKota = await fetch(`${API_WILAYAH}/regencies/${provId}.json`);
+            listKotaEdit.value = await resKota.json();
+
+            if (user.kota) {
+                const kotaId = listKotaEdit.value.find(k => k.name === user.kota)?.id;
+                if (kotaId) {
+                    const resKec = await fetch(`${API_WILAYAH}/districts/${kotaId}.json`);
+                    listKecamatanEdit.value = await resKec.json();
+
+                    if (user.kecamatan) {
+                        const kecId = listKecamatanEdit.value.find(kc => kc.name === user.kecamatan)?.id;
+                        if (kecId) {
+                            const resKel = await fetch(`${API_WILAYAH}/villages/${kecId}.json`);
+                            listKelurahanEdit.value = await resKel.json();
+                        }
+                    }
+                }
+            }
+        }
+    }
+};
+
+const simpanUserBaru = async () => {
+    if (!formTambah.value.name || !formTambah.value.email || !formTambah.value.password) {
+        setNotif('Nama, Email, dan Password wajib diisi!', 'error');
+        return;
+    }
+
+    isSubmitting.value = true;
+
+    try {
+        const res = await fetch(`${API_URL}/admin/users`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(formTambah.value)
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+            setNotif(data.message || 'User berhasil ditambahkan!');
+            modalTambahBuka.value = false;
+            tarikDataUser(pagination.value.current_page);
+        } else {
+            const errDetail = data.errors ? Object.values(data.errors).flat().join(', ') : data.message;
+            setNotif(data.message || 'Gagal menyimpan user', 'error');
+        }
+    } catch (err) {
+        setNotif('Terjadi kesalahan koneksi ke server.', 'error');
+    } finally {
+        isSubmitting.value = false;
+    }
+};
+
+const updateUser = async () => {
+    if (!formEdit.value.name || !formEdit.value.email) {
+        setNotif('Nama dan Email wajib diisi!', 'error');
+        return;
+    }
+    isSubmitting.value = true;
+    try {
+        const res = await fetch(`${API_URL}/admin/users/${formEdit.value.id}`, {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(formEdit.value)
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+            setNotif(data.message || 'Data user berhasil diperbarui!');
+            modalEditBuka.value = false;
+            tarikDataUser(pagination.value.current_page);
+        } else {
+            const errDetail = data.errors ? Object.values(data.errors).flat().join(', ') : data.message;
+            setNotif(errDetail || 'Gagal memperbarui user', 'error');
+        }
+    } catch (err) {
+        setNotif('Terjadi kesalahan pada koneksi server', 'error');
+    } finally {
+        isSubmitting.value = false;
+    }
+}
+
+onMounted(async () => {
+    await ambilProfilAdmin();
+    tarikDataUser(1);
 });
 </script>
 <template>
@@ -105,7 +458,7 @@ onMounted(() => {
                     class="px-4 py-2 text-black font-semibold text-lg font-mono hover:text-gray-700 hover:underline">
                     Tabel Akun
                 </router-link>
-                <router-link to="/index"
+                <router-link to="/profile"
                     class="px-4 py-2 text-black font-semibold text-lg font-mono hover:text-gray-700 hover:underline">
                     Profil
                 </router-link>
@@ -130,7 +483,7 @@ onMounted(() => {
                 <div class="flex gap-2">
                     <input type="text" v-model="searchQuery" @input="handleSearch"
                         placeholder="CARI NAMA, EMAIL, KOTA..."
-                        class="w-64 px-4 py-2 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider bg-white focus:outline-none focus:bg-[#EDE0BC] transition-colors" />
+                        class="w-64 px-4 py-2 border-2 border-[#2B2318] text-xs font-bold  tracking-wider bg-white focus:outline-none focus:bg-[#EDE0BC] transition-colors" />
                     <button @click="bukaModalTambah"
                         class="px-4 py-2 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors bg-[#FBF6EA]">
                         + Tambah Entri
@@ -198,8 +551,12 @@ onMounted(() => {
                                 </td>
                                 <td class="p-4 text-black font-medium border-r border-[#DED2AE]">{{ u.email }}</td>
                                 <td class="p-4 text-center border-r border-[#DED2AE]">
-                                    <select :value="u.role" @change="gantiRole(u, $event.target.value)"
-                                        :class="['border-2 border-[#2B2318] px-2 py-1 text-xs font-bold uppercase outline-none cursor-pointer', u.role === 'admin' ? 'bg-[#D4C4FA]' : 'bg-[#B4F0C3]']">
+                                    <select :value="u.role" :disabled="u.id === currentUser?.id"
+                                        @change="gantiRole(u, $event.target.value)" :class="[
+                                            'border-2 border-[#2B2318] px-2 py-1 text-xs font-bold uppercase outline-none',
+                                            u.role === 'admin' ? 'bg-[#D4C4FA]' : 'bg-[#B4F0C3]',
+                                            u.id === currentUser?.id ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                        ]">
                                         <option value="user">USER</option>
                                         <option value="admin">ADMIN</option>
                                     </select>
@@ -218,11 +575,11 @@ onMounted(() => {
                                             class="border-2 border-[#2B2318] bg-amber-300 hover:bg-amber-400 text-black px-2 py-1 text-xs font-bold uppercase transition">
                                             Edit
                                         </button>
-                                        <button @click="hapusUser(u.id)"
+                                        <button @click="hapusUser(u)"
                                             class="border-2 border-[#2B2318] bg-red-400 hover:bg-red-500 text-black px-2 py-1 text-xs font-bold uppercase transition ml-1">
                                             Hapus
                                         </button>
-                                        <button @click="resetSandi(u.id)"
+                                        <button @click="resetSandi(u)"
                                             class="border-2 border-[#2B2318] bg-blue-400 hover:bg-blue-500 text-black px-2 py-1 text-xs font-bold uppercase transition ml-1">
                                             Reset Sandi
                                         </button>
@@ -255,7 +612,7 @@ onMounted(() => {
         </main>
 
         <div v-if="modalTambahBuka"
-            class="fixed inset-0 bg-[#2B2318] bg-opacity-60 flex items-center justify-center p-4 z-50">
+            class="fixed inset-0 bg-[#2B2318]/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 transition-all">
             <div class="flex max-w-2xl w-full max-h-[90vh] shadow-2xl relative">
                 <div class="bg-[#FBF6EA] border-2 border-[#2B2318] flex-1 flex flex-col min-h-0">
                     <div class="px-6 pt-5 pb-4 border-b-2 border-dashed border-[#2B2318]">
@@ -312,7 +669,7 @@ onMounted(() => {
                                     <option value="">- Pilih Provinsi -</option>
                                     <option v-for="prov in listProvinsi" :key="prov.id" :value="prov.name"
                                         :data-id="prov.id">{{
-                                        prov.name }}</option>
+                                            prov.name }}</option>
                                 </select>
                             </div>
                             <div>
@@ -365,7 +722,7 @@ onMounted(() => {
         </div>
 
         <div v-if="modalEditBuka"
-            class="fixed inset-0 bg-[#2B2318] bg-opacity-60 flex items-center justify-center p-4 z-50">
+            class="fixed inset-0 bg-[#2B2318]/10 backdrop-blur-sm flex items-center justify-center p-4 z-50 transition-all">
             <div class="flex max-w-2xl w-full max-h-[90vh] shadow-2xl relative">
                 <div class="bg-[#FBF6EA] border-2 border-[#2B2318] flex-1 flex flex-col min-h-0">
                     <div class="px-6 pt-5 pb-4 border-b-2 border-dashed border-[#2B2318]">
@@ -401,7 +758,7 @@ onMounted(() => {
                                     <option value="">- Pilih Provinsi -</option>
                                     <option v-for="prov in listProvinsi" :key="prov.id" :value="prov.name"
                                         :data-id="prov.id">{{
-                                        prov.name }}</option>
+                                            prov.name }}</option>
                                 </select>
                             </div>
                             <div>
@@ -412,7 +769,7 @@ onMounted(() => {
                                     <option value="">- Pilih Kota -</option>
                                     <option v-for="kota in listKotaEdit" :key="kota.id" :value="kota.name"
                                         :data-id="kota.id">{{
-                                        kota.name }}</option>
+                                            kota.name }}</option>
                                 </select>
                             </div>
                             <div>

@@ -241,6 +241,16 @@ class AuthController extends Controller
 
     public function ubahRole(Request $request, $id)
     {
+        if ((int)$id === auth()->id()) {
+            return response()->json([
+                'message' => 'Anda tidak dapat mengubah role akun Anda sendiri!'
+            ], 403);
+        }
+
+        $request->validate([
+            'role' => 'required|in:admin,user'
+        ]);
+
         $user = User::find($id);
 
         if (!$user) {
