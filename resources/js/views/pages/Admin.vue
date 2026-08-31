@@ -1,12 +1,11 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { api } from '../../services/api';
 
 const router = useRouter();
-const API_URL = '/api';
 const API_WILAYAH = 'https://www.emsifa.com/api-wilayah-indonesia/api';
 
-const token = localStorage.getItem('JWT_T');
 const currentUser = ref(null);
 const users = ref([]);
 const isLoading = ref(false);
@@ -58,58 +57,34 @@ const handleLogout = async () => {
 };
 
 const ambilProfilAdmin = async () => {
-    try {
-        const res = await fetch(`${API_URL}/profil`, {
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/json'
-            }
-        });
+    const { ok, data } = await api.get(`/profil`);
 
-        if (res.status === 401) {
-            localStorage.removeItem('JWT_T');
-            localStorage.removeItem('USER_ROLE');
-            router.replace('/login');
-            return;
-        }
-
-        const data = await res.json();
-        currentUser.value = data.user || data;
-    } catch (err) {
-        console.error('Gagal memuat profil admin:', err);
+    if (ok) {
+        currentUser.value = data?.data?.user || data?.user || data?.data || data;
+    } else {
+        console.error('Gagal memuat profil admin:', data?.message);
     }
 };
 
 const tarikDataUser = async (page = 1) => {
     isLoading.value = true;
 
-    try {
-        const query = encodeURIComponent(searchQuery.value.trim());
-        const url = `${API_URL}/admin/users?page=${page}&search=${query}&sort_by=${sortBy.value}&sort_dir=${sortDir.value}`;
+    const query = encodeURIComponent(searchQuery.value.trim());
+    const endpoint = `/admin/users?page=${page}&search=${query}&sort_by=${sortBy.value}&sort_dir=${sortDir.value}`;
 
-        const res = await fetch(url, {
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/json'
-            }
-        });
-        const json = await res.json();
+    const { ok, data } = await api.get(endpoint);
 
-        if (res.ok) {
-            users.value = json.data.data || [];
-            pagination.value = {
-                current_page: json.data.current_page,
-                last_page: json.data.last_page,
-                total: json.data.total
-            };
-        } else {
-            setNotif(json.message || 'Gagal memuat data user.', 'error');
-        }
-    } catch (err) {
-        setNotif('Terjadi kesalahan koneksi ke server.', 'error');
-    } finally {
-        isLoading.value = false;
+    if (ok) {
+        users.value = data?.data?.data || data?.data || [];
+        pagination.value = {
+            current_page: data?.data?.current_page || 1,
+            last_page: data?.data?.last_page || 1,
+            total: data?.data?.total || 0
+        };
+    } else {
+        setNotif(data?.message || 'Gagal memuat data user.', 'error');
     }
+    isLoading.value = false;
 };
 
 const handleSearch = async () => {
@@ -139,27 +114,13 @@ const gantiRole = async (user, roleBaru) => {
         tarikDataUser(pagination.value.current_page);
         return;
     }
-    try {
-        const res = await fetch(`${API_URL}/admin/users/${user.id}/role`, {
-            method: 'PUT',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify({ role: roleBaru })
-        });
+    const { ok, data } = await api.put(`/admin/users/${user.id}/role`, { role: roleBaru });
 
-        const data = await res.json();
-
-        if (res.ok) {
-            setNotif(data.message || 'Role berhasil diperbarui!');
-            tarikDataUser(pagination.value.current_page);
-        } else {
-            setNotif(data.message || 'Gagal mengubah Role!', 'error');
-        }
-    } catch (err) {
-        setNotif('Terjadi kesalahan koneksi ke server.', 'error');
+    if (ok) {
+        setNotif(data?.message || 'Role berhasil diperbarui!');
+        tarikDataUser(pagination.value.current_page);
+    } else {
+        setNotif(data?.message || 'Gagal mengubah Role!', 'error');
         tarikDataUser(pagination.value.current_page);
     }
 };
@@ -167,50 +128,27 @@ const gantiRole = async (user, roleBaru) => {
 const hapusUser = async (user) => {
     if (!confirm(`Apakah anda yakin ingin menghapus akun "${user.name}" ini secara permanen?`)) return;
 
-    try {
-        const res = await fetch(`${API_URL}/admin/users/${user.id}`, {
-            method: 'DELETE',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/json'
-            }
-        });
+    const { ok, data } = await api.detele(`/admin/users/${user.id}`);
 
-        const data = await res.json();
-
-        if (res.ok) {
-            setNotif(data.message || 'User berhasil dihapus!');
-            tarikDataUser(pagination.value.current_page);
-        } else {
-            setNotif(data.message || 'Gagal menghapus user.', 'error');
-        }
-    } catch (err) {
-        setNotif('Terjadi error pada koneksi server.', 'error');
+    if (ok) {
+        setNotif(data.message || 'User berhasil dihapus!');
+        tarikDataUser(pagination.value.current_page);
+    } else {
+        setNotif(data.message || 'Gagal menghapus user.', 'error');
     }
 };
 
 const resetSandi = async (user) => {
     if (!confirm(`Reset password akun ${user.name} menjadi 'Sandibaru123'?`)) return;
 
-    try {
-        const res = await fetch(`${API_URL}/admin/users/${user.id}/password-reset`, {
-            method: 'PUT',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/json'
-            }
-        });
+    const { ok, data } = await api.put(`admin/users/${user.id}/password-reset`, {});
 
-        const data = await res.json();
-
-        if (res.ok) {
-            setNotif(data.message || 'Password berhasil direset ke default!');
-        } else {
-            setNotif(data.message || 'Gagal mereset password.', 'error');
-        }
-    } catch (err) {
-        setNotif('Terjadi error pada koneksi server.', 'error');
+    if (ok) {
+        setNotif(data.message || 'Password berhasil direset ke default!');
+    } else {
+        setNotif(data.message || 'Gagal mereset password.', 'error');
     }
+
 };
 
 const modalTambahBuka = ref(false);
@@ -372,31 +310,18 @@ const simpanUserBaru = async () => {
 
     isSubmitting.value = true;
 
-    try {
-        const res = await fetch(`${API_URL}/admin/users`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(formTambah.value)
-        });
-        const data = await res.json();
+    const { ok, data } = await api.post(`/admin/users`, formTambah.value);
 
-        if (res.ok) {
-            setNotif(data.message || 'User berhasil ditambahkan!');
-            modalTambahBuka.value = false;
-            tarikDataUser(pagination.value.current_page);
-        } else {
-            const errDetail = data.errors ? Object.values(data.errors).flat().join(', ') : data.message;
-            setNotif(data.message || 'Gagal menyimpan user', 'error');
-        }
-    } catch (err) {
-        setNotif('Terjadi kesalahan koneksi ke server.', 'error');
-    } finally {
-        isSubmitting.value = false;
+    if (ok) {
+        setNotif(data.message || 'User berhasil ditambahkan!');
+        modalTambahBuka.value = false;
+        tarikDataUser(pagination.value.current_page);
+    } else {
+        const errDetail = data.errors ? Object.values(data.errors).flat().join(', ') : data.message;
+        setNotif(data.message || 'Gagal menyimpan user', 'error');
     }
+
+    isSubmitting.value = false;
 };
 
 const updateUser = async () => {
@@ -405,32 +330,19 @@ const updateUser = async () => {
         return;
     }
     isSubmitting.value = true;
-    try {
-        const res = await fetch(`${API_URL}/admin/users/${formEdit.value.id}`, {
-            method: 'PUT',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(formEdit.value)
-        });
-        const data = await res.json();
 
-        if (res.ok) {
-            setNotif(data.message || 'Data user berhasil diperbarui!');
-            modalEditBuka.value = false;
-            tarikDataUser(pagination.value.current_page);
-        } else {
-            const errDetail = data.errors ? Object.values(data.errors).flat().join(', ') : data.message;
-            setNotif(errDetail || 'Gagal memperbarui user', 'error');
-        }
-    } catch (err) {
-        setNotif('Terjadi kesalahan pada koneksi server', 'error');
-    } finally {
-        isSubmitting.value = false;
+    const { ok, data } = await api.put(`/admin/users/${formEdit.value.id}`, formEdit.value);
+
+    if (ok) {
+        setNotif(data.message || 'Data user berhasil diperbarui!');
+        modalEditBuka.value = false;
+        tarikDataUser(pagination.value.current_page);
+    } else {
+        const errDetail = data.errors ? Object.values(data.errors).flat().join(', ') : data.message;
+        setNotif(errDetail || 'Gagal memperbarui user', 'error');
     }
-}
+    isSubmitting.value = false;
+};
 
 onMounted(async () => {
     await ambilProfilAdmin();
