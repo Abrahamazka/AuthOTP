@@ -200,6 +200,15 @@ class AuthController extends Controller
         return response()->json(['status' => 'sukses', 'message' => 'Logout berhasil'], 200);
     }
 
+
+
+
+
+
+
+
+
+    
     public function getAllUsers(Request $request)
     {
         $search = $request->query('search');

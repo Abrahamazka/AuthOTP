@@ -6,20 +6,16 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PwresetController;
 use App\Http\Controllers\LaporanController;
 
-Route::middleware('throttle:5,1')->group(function () {
-    Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/login/verify-otp', [AuthController::class, 'verifyOtp']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1,register_limit');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1,login_limit');
 
-    Route::post('/verify-otp', [PwresetController::class, 'verifyOtp']);
-    Route::post('/password-reset', [PwresetController::class, 'passwordReset']);
-});
+Route::post('/login/request-otp', [AuthController::class, 'requestOtp'])->middleware('throttle:3,5,login_req_otp');
+Route::post('/login/resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:3,5,login_req_otp');
+Route::post('/login/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:5,1,login_verify_otp');
 
-Route::middleware('throttle:3,5')->group(function () {
-    Route::post('/login/request-otp', [AuthController::class, 'requestOtp']);
-    Route::post('/login/resend-otp', [AuthController::class, 'resendOtp']);
-    Route::post('/forgot-password', [PwresetController::class, 'sendOtp']);
-});
+Route::post('/forgot-password', [PwresetController::class, 'sendOtp'])->middleware('throttle:3,5,forgot_pw_req');
+Route::post('/verify-otp', [PwresetController::class, 'verifyOtp'])->middleware('throttle:5,1,forgot_pw_verify');
+Route::post('/password-reset', [PwresetController::class, 'passwordReset'])->middleware('throttle:5,1,forgot_pw_reset');
 
 Route::middleware(['auth:api', 'throttle:60,1'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);

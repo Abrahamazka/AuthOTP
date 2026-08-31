@@ -48,7 +48,6 @@ const handleLoginPassword = async () => {
         }, 1500);
     } else {
         emit('notify', { pesan: 'Email atau password salah.', tipe: 'error' });
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
     }
     isLoading.value = false;
 };

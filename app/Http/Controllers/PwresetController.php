@@ -16,6 +16,10 @@ class PwresetController extends Controller
     {
         $request->validate([
             'email' => 'required|email|exists:users,email'
+        ], [
+            'email.required'                => 'Email wajib diisi.',
+            'email.email'                   => 'Format email tidak valid.',
+            'email.exists'                  => 'Email tidak terdaftar di sistem kami.'
         ]);
 
         $email = $request->email;
@@ -76,6 +80,12 @@ class PwresetController extends Controller
             'email'       => 'required|email|exists:users,email',
             'reset_token' => 'required',
             'password'    => ['required', 'confirmed', Password::min(12)->mixedCase()->symbols()]
+        ], [
+            'password.required'  => 'Password wajib diisi.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password.min'       => 'Password minimal harus 12 karakter.',
+            'password.mixed'     => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.symbols'   => 'Password harus mengandung setidaknya satu simbol (@, #, $, dll).'
         ]);
 
         $email = $request->email;
@@ -89,7 +99,7 @@ class PwresetController extends Controller
 
         $user = User::where('email', $email)->first();
 
-        if(Hash::check($request->password, $user->password)) {
+        if (Hash::check($request->password, $user->password)) {
             return response()->json([
                 'message' => 'Password baru tidak boleh sama dengan password lama!'
             ], 422);

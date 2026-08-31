@@ -10,6 +10,7 @@ const tahap = ref(1);
 const formEmail = ref('');
 const formOtp = ref('');
 const isLoading = ref(false);
+const isLoadingre = ref(false);
 const countdown = ref(0);
 let timer = null;
 let captchaWidgetId = null;
@@ -54,21 +55,20 @@ const handleRequestOtp = async () => {
     } else {
         const errDetail = data?.errors ? Object.values(data.errors).flat().join(', ') : data?.message;
         emit('notify', { pesan: errDetail || 'Gagal mengirim OTP.', tipe: 'error' });
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
     }
     isLoading.value = false;
 };
 
 const handleResendOtp = async () => {
-    if (countdown.value > 0 || isLoading.value) return;
-    isLoading.value = true;
+    if (countdown.value > 0 || isLoadingre.value) return;
+    isLoadingre.value = true;
     emit('notify', { pesan: '', tipe: '' });
 
     const { ok, status, data } = await api.post(`/login/resend-otp`, { email: formEmail.value });
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak request! Mohon tunggu selama lima menit untuk bisa mencoba lagi.', tipe: 'error' });
-        isLoading.value = false;
+        isLoadingre.value = false;
         if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
         return;
     }
@@ -79,7 +79,7 @@ const handleResendOtp = async () => {
     } else {
         emit('notify', { pesan: data?.message || 'Gagal mengirim ulang OTP.', tipe: 'error' });
     }
-    isLoading.value = false;
+    isLoadingre.value = false;
 };
 
 const handleVerifyOtp = async () => {
@@ -156,16 +156,16 @@ onMounted(() => {
                     placeholder="123456">
             </div>
 
-            <button type="submit" :disabled="isLoading"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#171A33]">
+            <button type="submit" :disabled="isLoading || isLoadingre"
+                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#171A33] cursor-pointer disabled:cursor-not-allowed">
                 {{ isLoading ? 'Memverifikasi...' : 'Verifikasi & Masuk' }}
             </button>
 
             <div class="text-center text-sm text-gray-600 mt-3">
                 <span>Belum dapat kode? </span>
-                <button type="button" @click="handleResendOtp" :disabled="countdown > 0 || isLoading"
+                <button type="button" @click="handleResendOtp" :disabled="countdown > 0 || isLoadingre"
                     :class="countdown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-blue-600 hover:underline font-semibold'">
-                    {{ countdown > 0 ? `Kirim ulang (${countdown}d)` : 'Kirim Ulang OTP' }}
+                    {{ isLoadingre ? 'Mengirim Ulang...' : (countdown > 0 ? `Kirim ulang (${countdown}d)` : 'Kirim Ulang OTP')}}
                 </button>
             </div>
 
