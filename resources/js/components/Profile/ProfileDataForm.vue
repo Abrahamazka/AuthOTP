@@ -30,6 +30,12 @@ const loadDataProfil = async () => {
     }
 };
 
+const warnaRetro = (name) => {
+    const colors = ['bg-[#B4F0C3]', 'bg-[#D4C4FA]', 'bg-[#FCA5A5]', 'bg-[#FCD34D]', 'bg-[#93C5FD]', 'bg-[#F9A8D4]'];
+    const charCode = (name || U).toUpperCase().charCodeAt(0);
+    return colors[charCode % colors.length]
+}
+
 const handlePilihFoto = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
@@ -185,12 +191,16 @@ onUnmounted(() => { document.removeEventListener('click', handleClickOutside); }
         </div>
 
         <div class="flex flex-col items-center mb-8">
-            <div @click="profil.foto ? isFotoOpen = true : null"
-                :class="profil.foto ? 'cursor-pointer hover:opacity-90' : ''"
-                class="w-24 h-24 rounded-full border-2 border-[#2B2318] flex items-center justify-center text-3xl font-bold shadow-sm overflow-hidden relative bg-white">
+            <div @click="profil.foto ? isFotoOpen = true : null" :class="[
+                'w-24 h-24 rounded-full border-2 border-[#2B2318] flex items-center justify-center text-3xl font-bold shadow-sm overflow-hidden relative',
+                profil.foto ? 'cursor-pointer hover:opacity-90 bg-white' : warnaRetro(profil.name)
+            ]">
+
                 <img v-if="profil.foto" :src="'http://127.0.0.1:8000/storage/' + profil.foto"
                     class="w-full h-full object-cover">
-                <span v-else class="text-gray-800 uppercase">{{ (profil.name || 'U').charAt(0) }}</span>
+
+                <span v-else class="text-[#2B2318] uppercase">{{ (profil.name || 'U').charAt(0) }}</span>
+
             </div>
             <div class="flex gap-2 mt-4">
                 <input type="file" ref="fileInput" @change="handlePilihFoto" class="hidden" accept="image/*">
@@ -381,8 +391,7 @@ onUnmounted(() => { document.removeEventListener('click', handleClickOutside); }
     <div v-if="isFotoOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
         @click.self="isFotoOpen = false">
 
-        <div
-            class="bg-[#FBF6EA] border-4 border-[#2B2318] p-4 max-w-sm w-full relative flex flex-col items-center">
+        <div class="bg-[#FBF6EA] border-4 border-[#2B2318] p-4 max-w-sm w-full relative flex flex-col items-center">
 
             <h4 class="text-xs font-black uppercase tracking-widest text-[#2B2318] mb-3">Foto Profil</h4>
 

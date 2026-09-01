@@ -101,11 +101,11 @@ class ProfileController extends Controller
         $user = $request->user();
 
         $validator = Validator::make($request->all(), [
-            'foto' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'foto' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
         ], [
             'foto.required' => 'File foto wajib diunggah.',
             'foto.image'    => 'File harus berupa gambar.',
-            'foto.mimes'    => 'Format gambar harus jpeg, png, jpg, atau gif.',
+            'foto.mimes'    => 'Format gambar harus jpeg, png, jpg, atau webp !',
             'foto.max'      => 'Ukuran foto maksimal 2MB.',
         ]);
 
