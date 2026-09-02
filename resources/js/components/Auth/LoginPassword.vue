@@ -2,6 +2,9 @@
 import { ref, onMounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
+import nprogress from 'nprogress';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -22,6 +25,7 @@ const handleLoginPassword = async () => {
 
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const payload = {
         email: formEmail.value,
@@ -30,6 +34,7 @@ const handleLoginPassword = async () => {
     };
 
     const { ok, status, data } = await api.post(`/login`, payload);
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak percobaan! Mohon tunggu selama satu menit untuk bisa mencoba lagi.', tipe: 'error' });
@@ -44,10 +49,11 @@ const handleLoginPassword = async () => {
 
         emit('notify', { pesan: 'Login sukses! Anda akan dialihkan...', tipe: 'sukses' });
         setTimeout(() => {
-            router.push(data.user.role === 'admin' ? '/admin' : '/index');
+            router.replace(data.user.role === 'admin' ? '/admin' : '/index');
         }, 1500);
     } else {
         emit('notify', { pesan: 'Email atau password salah.', tipe: 'error' });
+        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
     }
     isLoading.value = false;
 };

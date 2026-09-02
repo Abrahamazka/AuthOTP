@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue';
 import { api } from '../../services/api';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
 
 const isSavingPw = ref(false);
 const pesanPassword = ref({ teks: '', tipe: '' });
@@ -20,6 +22,7 @@ const showPw = ref({
 const handleGantiPassword = async () => {
     if (isSavingPw.value) return;
     pesanPassword.value = { teks: '', tipe: '' };
+    NProgress.start();
 
     if (!formPassword.value.current_password || !formPassword.value.new_password || !formPassword.value.new_password_confirmation) {
         pesanPassword.value = { teks: 'Semua kolom password wajib diisi!', tipe: 'error' };
@@ -43,6 +46,7 @@ const handleGantiPassword = async () => {
     };
 
     const { ok, data } = await api.put(`/profil/password`, payload);
+    NProgress.done();
 
     if (ok) {
         pesanPassword.value = { teks: data?.message || 'Password berhasil diperbarui!', tipe: 'sukses' };

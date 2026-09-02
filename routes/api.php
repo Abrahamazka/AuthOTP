@@ -18,7 +18,7 @@ Route::post('/forgot-password', [PwresetController::class, 'sendOtp'])->middlewa
 Route::post('/verify-otp', [PwresetController::class, 'verifyOtp'])->middleware('throttle:5,1,forgot_pw_verify');
 Route::post('/password-reset', [PwresetController::class, 'passwordReset'])->middleware('throttle:5,1,forgot_pw_reset');
 
-Route::middleware(['auth:api', 'throttle:60,1'])->group(function () {
+Route::middleware('auth:api')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/profil', [ProfileController::class, 'getProfile']);
     Route::put('/profil/update', [ProfileController::class, 'updateProfile']);

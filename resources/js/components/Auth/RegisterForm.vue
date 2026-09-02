@@ -2,6 +2,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -114,6 +116,7 @@ const handleRegister = async () => {
 
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const payload = {
         name: formNama.value,
@@ -127,6 +130,7 @@ const handleRegister = async () => {
     };
 
     const { ok, status, data } = await api.post(`/register`, payload);
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak permintaan mendaftar! Mohon tunggu 1 menit.', tipe: 'error' });

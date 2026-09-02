@@ -83,41 +83,6 @@ class AuthController extends Controller
         return response()->json(['status' => 'sukses', 'message' => 'Login berhasil', 'token' => $token, 'user' => $user], 200);
     }
 
-    public function loginOtp(Request $request)
-    {
-        $request->validate([
-            'email'                => 'required|email|exists:users,email',
-            'g-recaptcha-response' => 'required|string',
-        ], [
-            'email.required'                => 'Email wajib diisi.',
-            'email.email'                   => 'Format email tidak valid.',
-            'email.exists'                  => 'Email ini belum terdaftar. Silakan register terlebih dahulu.',
-        ]);
-
-        $googleResponse = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
-            'secret'   => env('RECAPTCHA_SECRET'),
-            'response' => $request->input('g-recaptcha-response'),
-        ]);
-
-        $result = $googleResponse->json();
-
-        if (!($result['success'] ?? false)) {
-            return response()->json(['message' => 'Captcha salah!'], 422);
-        }
-
-        $user = User::where('email', $request->email)->first();
-
-        $otp = random_int(100000, 999999);
-
-        $hashedotp = Hash::make($otp);
-
-        Cache::put('otp_' . $user->email, $hashedotp, now()->addMinutes(1));
-
-        Mail::to($user->email)->send(new OtpMail($otp));
-
-        return response()->json(['message' => 'Cek kode OTP di email anda'], 200);
-    }
-
     public function requestOtp(Request $request)
     {
         $request->validate([

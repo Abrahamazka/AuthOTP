@@ -2,6 +2,9 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
+import nprogress from 'nprogress';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -46,6 +49,7 @@ const mintaOtp = async () => {
 
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const payload = {
         email: formEmail.value,
@@ -53,6 +57,7 @@ const mintaOtp = async () => {
     };
 
     const { ok, status, data } = await api.post(`/forgot-password`, payload);
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak permintaan! Mohon tunggu 1 menit.', tipe: 'error' });
@@ -78,9 +83,11 @@ const mintaOtpUlang = async () => {
     if (hitungMundurOtp.value > 0 || isResendingOtp.value) return;
     isResendingOtp.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const email = formEmail.value || localStorage.getItem('reset_email');
     const { ok, status, data } = await api.post(`/forgot-password`, { email });
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak request! Tunggu 1 menit.', tipe: 'error' });
@@ -112,8 +119,10 @@ const cekOtp = async () => {
 
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const { ok, status, data } = await api.post(`/verify-otp`, { email, otp: formOtp.value });
+    nprogress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak percobaan! Mohon tunggu 1 menit.', tipe: 'error' });
@@ -153,6 +162,7 @@ const gantiPassword = async () => {
 
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const payload = {
         email,
@@ -162,6 +172,7 @@ const gantiPassword = async () => {
     };
 
     const { ok, status, data } = await api.post(`/password-reset`, payload);
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak percobaan!', tipe: 'error' });

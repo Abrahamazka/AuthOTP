@@ -1,6 +1,8 @@
 <script setup>
 import { ref, onUnmounted } from 'vue';
 import { api } from '../../services/api';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
 
 
 const tahapEmail = ref(1);
@@ -32,6 +34,7 @@ onUnmounted(() => { if (timerOtp) clearInterval(timerOtp); });
 const handleKirimOtpEmail = async () => {
     if (isSendingOtp.value) return;
     pesanEmail.value = { teks: '', tipe: '' };
+    NProgress.start();
 
     if (!formEmail.value.current_password || !formEmail.value.new_email) {
         pesanEmail.value = { teks: 'Password saat ini dan email baru wajib diisi!', tipe: 'error' };
@@ -43,6 +46,7 @@ const handleKirimOtpEmail = async () => {
         current_password: formEmail.value.current_password,
         new_email: formEmail.value.new_email
     });
+    NProgress.done();
 
     if (status === 429) {
         pesanEmail.value = { teks: 'Terlalu banyak request! Tunggu sebentar.', tipe: 'error' };

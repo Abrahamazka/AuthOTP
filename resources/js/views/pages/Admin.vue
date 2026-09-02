@@ -6,6 +6,7 @@ import Navbar from '../../components/Layout/Navbar.vue';
 import UserTable from '../../components/Admin/UserTable.vue';
 import ModalEditUser from '../../components/Admin/ModalEditUser.vue';
 import ModalTambahUser from '../../components/Admin/ModalTambahUser.vue';
+import Swal from 'sweetalert2';
 
 const router = useRouter();
 
@@ -33,11 +34,37 @@ const setNotif = (teks, tipe = 'sukses') => {
 };
 
 const handleLogout = async () => {
+    const result = await Swal.fire({
+        title: 'Yakin mau keluar?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#FF4747',
+        cancelButtonColor: '#171A33',
+        confirmButtonText: 'Ya, Keluar!',
+        cancelButtonText: 'Batal',
+        background: '#FBF8F2',
+        color: '#1F2937'
+    })
+
+    if (!result.isConfirmed) return;
+
     isLoggingOut.value = true;
-    await api.post('/logout');
-    localStorage.removeItem('JWT_T');
-    localStorage.removeItem('USER_ROLE');
-    router.replace('/login');
+
+    try {
+        await api.post('/logout');
+    } catch (e) {
+    } finally {
+        localStorage.removeItem('JWT_T');
+        localStorage.removeItem('USER_ROLE');
+
+        await Swal.fire({
+            title: 'Berhasil keluar',
+            background: '#FBF8F2',
+            color: '#1F2937',
+            icon: 'success'
+        });
+        router.replace('/login');
+    }
 };
 
 const ambilProfilAdmin = async () => {

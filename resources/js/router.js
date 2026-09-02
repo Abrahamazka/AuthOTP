@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import Register from './views/Auth/Register.vue';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
 import Login from './views/Auth/Login.vue';
 import Forgotpw from './views/Auth/forgotpw.vue';
 import Admin from './views/pages/Admin.vue';
@@ -20,9 +22,19 @@ const router = createRouter({
     routes: routes,
 });
 
+NProgress.configure({
+    showSpinner: false,
+    minimum: 0.4,
+    speed: 550,
+    trickleSpeed: 200
+});
+
+NProgress.configure({ showSpinner: false });
+
 router.beforeEach((to, from, next) => {
     const token = localStorage.getItem('JWT_T');
     const userRole = localStorage.getItem('USER_ROLE');
+    NProgress.start();
 
     if (to.meta.requiresAuth && !token) {
         return next('/login');
@@ -39,4 +51,11 @@ router.beforeEach((to, from, next) => {
     next();
 });
 
+router.afterEach(() => {
+    NProgress.done();
+})
+
+router.onError(() => {
+    NProgress.done();
+})
 export default router;

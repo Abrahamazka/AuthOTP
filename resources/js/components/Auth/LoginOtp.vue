@@ -2,6 +2,8 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
+import NProgress from 'nprogress';
+import 'nprogress/nprogress.css';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -35,11 +37,13 @@ const handleRequestOtp = async () => {
 
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const { ok, status, data } = await api.post(`/login/request-otp`, {
         email: formEmail.value,
         'g-recaptcha-response': captchaT
     });
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak percobaan! Mohon tunggu selama lima menit untuk bisa mencoba lagi.', tipe: 'error' });
@@ -55,6 +59,7 @@ const handleRequestOtp = async () => {
     } else {
         const errDetail = data?.errors ? Object.values(data.errors).flat().join(', ') : data?.message;
         emit('notify', { pesan: errDetail || 'Gagal mengirim OTP.', tipe: 'error' });
+        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
     }
     isLoading.value = false;
 };
@@ -63,8 +68,10 @@ const handleResendOtp = async () => {
     if (countdown.value > 0 || isLoadingre.value) return;
     isLoadingre.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const { ok, status, data } = await api.post(`/login/resend-otp`, { email: formEmail.value });
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak request! Mohon tunggu selama lima menit untuk bisa mencoba lagi.', tipe: 'error' });
@@ -78,6 +85,7 @@ const handleResendOtp = async () => {
         startCountdown(60);
     } else {
         emit('notify', { pesan: data?.message || 'Gagal mengirim ulang OTP.', tipe: 'error' });
+
     }
     isLoadingre.value = false;
 };
@@ -85,11 +93,13 @@ const handleResendOtp = async () => {
 const handleVerifyOtp = async () => {
     isLoading.value = true;
     emit('notify', { pesan: '', tipe: '' });
+    NProgress.start();
 
     const { ok, status, data } = await api.post('/login/verify-otp', {
         email: formEmail.value,
         otp: formOtp.value
     });
+    NProgress.done();
 
     if (status === 429) {
         emit('notify', { pesan: 'Terlalu banyak percobaan! Tunggu 5 menit.', tipe: 'error' });
@@ -103,7 +113,7 @@ const handleVerifyOtp = async () => {
 
         emit('notify', { pesan: 'Verifikasi sukses! Mengalihkan...', tipe: 'sukses' });
         setTimeout(() => {
-            router.push(data.user.role === 'admin' ? '/admin' : '/index');
+            router.replace(data.user.role === 'admin' ? '/admin' : '/index');
         }, 1500);
     } else {
         emit('notify', { pesan: data?.message || 'Kode OTP tidak valid!', tipe: 'error' });
