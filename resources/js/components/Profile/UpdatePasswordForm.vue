@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { api } from '../../services/api';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
+import Swal from 'sweetalert2';
 
 const isSavingPw = ref(false);
 const pesanPassword = ref({ teks: '', tipe: '' });
@@ -49,10 +50,16 @@ const handleGantiPassword = async () => {
     NProgress.done();
 
     if (ok) {
-        pesanPassword.value = { teks: data?.message || 'Password berhasil diperbarui!', tipe: 'sukses' };
+        Swal.fire({
+            title: "Berhasil!",
+            text: "Password telah berhasil diperbarui!",
+            icon: "success",
+            background: '#FBF8F2',
+            color: '#1F2937'
+        });
         formPassword.value = { current_password: '', new_password: '', new_password_confirmation: '' };
-        setTimeout(() => { pesanPassword.value = { teks: '', tipe: '' }; }, 4500);
-    } else {    
+
+    } else {
         let errorMsg = data?.message || 'Gagal mengubah password';
         if (data?.errors) {
             errorMsg = Object.values(data.errors).flat().join(', ');

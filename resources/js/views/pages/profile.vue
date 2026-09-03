@@ -8,8 +8,7 @@ import UpdatePasswordForm from '../../components/Profile/UpdatePasswordForm.vue'
 
 const router = useRouter();
 const userRole = localStorage.getItem('USER_ROLE') || 'user';
-const isLoggingOut = ref(false);
-
+const ProfileDataRef = ref(null);
 const userData = ref({ name: '', foto: null, role: '' });
 
 const fetchProfileInfo = async () => {
@@ -25,16 +24,12 @@ const fetchProfileInfo = async () => {
         userData.value = { name: user.name, foto: user.foto, role: user.role };
     }
 };
-
-const handleLogout = async () => {
-    isLoggingOut.value = true;
-
-    await api.post('/logout');
-
-    localStorage.removeItem('JWT_T');
-    localStorage.removeItem('USER_ROLE');
-    router.replace('/login');
+const handleEmailBerubah = () => {
+    if (profileDataRef.value) {
+        profileDataRef.value.loadDataProfil();
+    }
 };
+
 
 </script>
 
@@ -52,8 +47,8 @@ const handleLogout = async () => {
                         </router-link>
                     </div>
 
-                    <ProfileDataForm />
-                    <UpdateEmailForm />
+                    <ProfileDataForm ref="profileDataRef" />
+                    <UpdateEmailForm @emailBerubah="handleEmailBerubah" />
                     <UpdatePasswordForm />
 
                 </div>

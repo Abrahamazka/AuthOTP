@@ -3,8 +3,9 @@ import { ref, onUnmounted } from 'vue';
 import { api } from '../../services/api';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
+import Swal from 'sweetalert2';
 
-
+const emit = defineEmits(['emailBerubah']);
 const tahapEmail = ref(1);
 const isSendingOtp = ref(false);
 const isVerifyingOtp = ref(false);
@@ -88,12 +89,16 @@ const handleVerifikasiOtpEmail = async () => {
     });
 
     if (ok) {
-        pesanEmail.value = { teks: data?.message || 'Email berhasil diperbarui!', tipe: 'sukses' };
+        Swal.fire({
+            title: "Berhasil!",
+            text: "Email telah berhasil diubah!",
+            icon: "success",
+            background: '#FBF8F2',
+            color: '#1F2937'
+        });
+        emit('emailBerubah', formEmail.value.new_email);
         formEmail.value = { current_password: '', new_email: '', otp: '' };
         tahapEmail.value = 1;
-
-
-        setTimeout(() => { pesanEmail.value = { teks: '', tipe: '' }; }, 4000);
     } else {
         pesanEmail.value = { teks: data?.message || 'Kode OTP salah atau kedaluwarsa.', tipe: 'error' };
     }

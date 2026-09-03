@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
+import Swal from 'sweetalert2';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -138,18 +139,34 @@ const handleRegister = async () => {
         return;
     }
 
+    const Toast = Swal.mixin({
+        toast: true,
+        position: "top-right",
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true
+    });
+
     if (ok) {
-        emit('notify', { pesan: data?.message || 'Registrasi berhasil! Silahkan Login kembali.', tipe: 'sukses' });
+
+        Toast.fire({
+            icon: "success",
+            title: data?.message || 'Registrasi berhasil! Silahkan Login kembali.'
+        });
+
         setTimeout(() => {
             router.push('/login');
         }, 1500);
     } else {
         let pesanError = data?.message || 'Registrasi gagal!';
+
         if (data?.errors) {
             pesanError = Object.values(data.errors).flat().join('<br>');
         }
         emit('notify', { pesan: pesanError, tipe: 'error' });
+
     }
+
 
     isLoading.value = false;
 };

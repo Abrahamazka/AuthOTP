@@ -180,6 +180,7 @@ const handleSimpanProfil = async () => {
 
 onMounted(() => { loadDataProfil(); document.addEventListener('click', handleClickOutside); });
 onUnmounted(() => { document.removeEventListener('click', handleClickOutside); });
+defineExpose({ loadDataProfil });
 </script>
 
 <template>
