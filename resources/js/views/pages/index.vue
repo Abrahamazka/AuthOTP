@@ -68,7 +68,30 @@ const handleLogout = async () => {
     }
 };
 
+const cekRole = async () => {
+    const { ok, data } = await api.get('/profil');
+    
+    if (ok) {
+        const user = data?.user || data?.data || data;
+        const roleBrowser = localStorage.getItem('USER_ROLE');
+        
+        if (user.role === 'admin' && roleBrowser !== 'admin') {
+            localStorage.setItem('USER_ROLE', 'admin');
+            
+            await Swal.fire({
+                title: 'Role Akun anda berubah!',
+                html: 'Akun Anda telah diangkat menjadi <b>ADMIN</b>.',
+                icon: 'success',
+                background: '#ffffff',
+                color: '#2B2318',
+                timer: 3000,
+                showConfirmButton: false,
+            });
 
+            window.location.replace= '/admin';
+        }
+    }
+};  
 
 
 onMounted(() => {
@@ -77,6 +100,7 @@ onMounted(() => {
     } else {
         fetchProfile();
     }
+    cekRole();
 });
 </script>
 

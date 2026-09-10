@@ -21,14 +21,19 @@ async function request(endpoint, options = {}) {
     try {
         const res = await fetch(`${BASE_URL}${endpoint}`, config);
 
+        const data = await res.json().catch(() => ({}));
+
         if (res.status === 401) {
+
+            if (endpoint === '/login') {
+                return { ok: false, status: 401, data };
+            }
             localStorage.removeItem('JWT_T');
             localStorage.removeItem('USER_ROLE');
             router.replace('/login');
             return { ok: false, status: 401, data: { message: 'Sesi berakhir, silakan login kembali.' } };
         }
 
-        const data = await res.json().catch(() => ({}));
         return { ok: res.ok, status: res.status, data };
     } catch (e) {
         return { ok: false, status: 500, data: { message: 'Gagal terhubung ke server.' } };
@@ -39,5 +44,5 @@ export const api = {
     get: (endpoint, headers) => request(endpoint, { method: 'GET', headers }),
     post: (endpoint, body, headers) => request(endpoint, { method: 'POST', body, headers }),
     put: (endpoint, body, headers) => request(endpoint, { method: 'PUT', body, headers }),
-    delete: (endpoint, headers) => request(endpoint, {method: 'DELETE', headers}),
+    delete: (endpoint, headers) => request(endpoint, { method: 'DELETE', body, headers }),
 };

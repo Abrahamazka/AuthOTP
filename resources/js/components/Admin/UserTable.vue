@@ -4,7 +4,9 @@ defineProps({
     isLoading: { type: Boolean, default: false },
     currentUser: { type: Object, default: null },
     sortBy: { type: String, default: 'created_at' },
-    sortDir: { type: String, default: 'desc' }
+    sortDir: { type: String, default: 'desc' },
+    currentPage: { type: Number, default: 1 },
+    perPage: { type: Number, default: 10 }
 });
 
 defineEmits(['sort', 'change-role', 'edit', 'delete', 'reset-sandi']);
@@ -18,11 +20,10 @@ const warnaRetro = (name) => {
 
 <template>
     <div class="border-2 border-[#2B2318] bg-white shadow-sm">
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto max-h-[65vh] custom-scrollbar">
             <table class="w-full text-left border-collapse text-sm table-fixed">
-                <thead>
-                    <tr class="border-b-2 border-[#2B2318] text-[10px] uppercase tracking-widest bg-[#FBF6EA]">
-
+                <thead class="sticky top-0 z-10 bg-[#FBF6EA] shadow-[0_2px_0_#2B2318]">
+                    <tr class="text-[10px] uppercase tracking-widest">
                         <th class="w-[5%] p-3 border-r border-[#DED2AE] font-bold text-center">NO</th>
 
                         <th @click="$emit('sort', 'name')"
@@ -36,16 +37,19 @@ const warnaRetro = (name) => {
                             Email <span class="ml-1 text-[#8A7F5E]">{{ sortBy === 'email' ? (sortDir === 'asc' ? '↑' :
                                 '↓') : '' }}</span>
                         </th>
+
                         <th @click="$emit('sort', 'role')"
                             class="w-[15%] p-3 border-r border-[#DED2AE] font-bold text-center cursor-pointer hover:bg-[#EDE0BC] transition-colors">
                             Role <span class="ml-1 text-[#8A7F5E]">{{ sortBy === 'role' ? (sortDir === 'asc' ? '↑' :
                                 '↓') : '' }}</span>
                         </th>
+
                         <th @click="$emit('sort', 'kota')"
                             class="w-[15%] p-3 border-r border-[#DED2AE] font-bold text-center cursor-pointer hover:bg-[#EDE0BC] transition-colors">
                             Kota Domisili <span class="ml-1 text-[#8A7F5E]">{{ sortBy === 'kota' ? (sortDir === 'asc' ?
                                 '↑' : '↓') : '' }}</span>
                         </th>
+
                         <th class="w-[30%] p-3 font-bold text-center">Aksi</th>
                     </tr>
                 </thead>
@@ -69,7 +73,7 @@ const warnaRetro = (name) => {
                     <tr v-else v-for="(u, index) in users" :key="u.id" class="hover:bg-[#EDE0BC] transition-colors">
 
                         <td class="p-4 text-center font-bold text-[#2B2318] border-r border-[#DED2AE]">
-                            {{ index + 1 }}
+                            {{ (currentPage - 1) * perPage + index + 1 }}
                         </td>
 
                         <td class="p-4 flex items-center space-x-3 border-r border-[#DED2AE]">
@@ -81,7 +85,8 @@ const warnaRetro = (name) => {
                             </div>
                             <span class="font-bold text-gray-800">{{ u.name }}</span>
                         </td>
-                        <td class="p-4 text-black font-medium border-r border-[#DED2AE]">{{ u.email }}</td>
+                        <td class="p-4 text-black font-medium border-r border-[#DED2AE] truncate max-w-[150px]"
+                            :title="u.email">{{ u.email }}</td>
                         <td class="p-4 text-center border-r border-[#DED2AE]">
                             <span
                                 :class="['w-20 inline-block text-center py-1 border-2 border-[#2B2318] text-[10px] font-black uppercase shadow-sm', u.role === 'admin' ? 'bg-[#D4C4FA]' : 'bg-[#B4F0C3]']">
@@ -110,3 +115,32 @@ const warnaRetro = (name) => {
         </div>
     </div>
 </template>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+    width: 12px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #FBF6EA;
+    border-left: 2px solid #2B2318;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #EED148;
+    border: 2px solid #2B2318;
+    border-right: none;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #D9BE39;
+}
+.custom-scrollbar {
+  -ms-overflow-style: none; 
+  scrollbar-width: none;  
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+</style>

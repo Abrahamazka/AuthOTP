@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
 import nprogress from 'nprogress';
+import Swal from 'sweetalert2';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();

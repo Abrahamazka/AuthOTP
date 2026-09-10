@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Cache;
@@ -159,10 +160,11 @@ class ProfileController extends Controller
 
         $validator = Validator::make($request->all(), [
             'current_password' => 'required',
-            'new_email'        => 'required|email|unique:users,email|different:email',
+            'new_email'     => ['required', 'string', 'email:rfc', 'max:255', 'unique:users,email', 'regex:/^[a-zA-Z0-9._%+-]+@(gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|icloud\.com)$/i'],
         ], [
             'current_password.required' => 'Password saat ini wajib diisi.',
             'new_email.required'        => 'Email baru wajib diisi.',
+            'new_email.regex'           => 'Gunakan domain email resmi (seperti @gmail.com, atau @yahoo.com).',
             'new_email.email'           => 'Format email tidak valid.',
             'new_email.unique'          => 'Email tersebut sudah digunakan akun lain.',
             'new_email.different'       => 'Email baru tidak boleh sama dengan email saat ini.',
@@ -234,5 +236,39 @@ class ProfileController extends Controller
             'message'   => 'Email berhasil diperbarui!',
             'new_email' => $user->email
         ], 200);
+    }
+
+    public function deleteAkun(Request $request)
+    {
+        $request->validate([
+            'password' => 'required|string',
+        ]);
+
+        $user = $request->user();
+
+        if (!hash::check($request->password, $user->password)) {
+            return response()->json([
+                'message' => 'Password yang anda masukkan salah!',
+            ], 422);
+        }
+
+        try {
+            /** @var \Illuminate\Contracts\Auth\StatefulGuard $auth */
+            $auth = auth('api');
+
+            DB::transaction(function () use ($user, $auth) {
+                $auth->logout();
+
+                $user->delete();
+            });
+
+            return response()->json([
+                'message' => 'Akun Anda telah berhasil dihapus secara permanen.'
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Gagal memproses penghapusan akun. Silakan coba lagi.'
+            ], 500);
+        }
     }
 }

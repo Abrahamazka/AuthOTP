@@ -7,8 +7,8 @@ import UpdateEmailForm from '../../components/Profile/UpdateEmailForm.vue';
 import UpdatePasswordForm from '../../components/Profile/UpdatePasswordForm.vue';
 
 const router = useRouter();
-const userRole = localStorage.getItem('USER_ROLE') || 'user';
-const ProfileDataRef = ref(null);
+const profileDataRef = ref(null);
+const userRole = localStorage.getItem('USER_ROLE') || 'user';   
 const userData = ref({ name: '', foto: null, role: '' });
 
 const fetchProfileInfo = async () => {
@@ -48,7 +48,7 @@ const handleEmailBerubah = () => {
                     </div>
 
                     <ProfileDataForm ref="profileDataRef" />
-                    <UpdateEmailForm @emailBerubah="handleEmailBerubah" />
+                    <UpdateEmailForm @email-berubah="handleEmailBerubah" />
                     <UpdatePasswordForm />
 
                 </div>

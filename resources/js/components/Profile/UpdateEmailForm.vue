@@ -5,7 +5,7 @@ import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
 import Swal from 'sweetalert2';
 
-const emit = defineEmits(['emailBerubah']);
+const emit = defineEmits(['email-berubah']);
 const tahapEmail = ref(1);
 const isSendingOtp = ref(false);
 const isVerifyingOtp = ref(false);
@@ -50,7 +50,7 @@ const handleKirimOtpEmail = async () => {
     NProgress.done();
 
     if (status === 429) {
-        pesanEmail.value = { teks: 'Terlalu banyak request! Tunggu sebentar.', tipe: 'error' };
+        pesanEmail.value = { teks: 'Terlalu banyak request! Tolong tunggu sebentar.', tipe: 'error' };
         isSendingOtp.value = false;
         return;
     }
@@ -83,10 +83,16 @@ const handleVerifikasiOtpEmail = async () => {
     }
 
     isVerifyingOtp.value = true;
-    const { ok, data } = await api.post(`/profil/email/verify-otp`, {
+    const { ok, status, data } = await api.post(`/profil/email/verify-otp`, {
         new_email: formEmail.value.new_email,
         otp: formEmail.value.otp.trim()
     });
+
+    if (status === 429) {
+        pesanEmail.value = { teks: 'Terlalu banyak request! Tunggu sebentar.', tipe: 'error' };
+        isSendingOtp.value = false;
+        return;
+    }
 
     if (ok) {
         Swal.fire({
@@ -96,9 +102,9 @@ const handleVerifikasiOtpEmail = async () => {
             background: '#FBF8F2',
             color: '#1F2937'
         });
-        emit('emailBerubah', formEmail.value.new_email);
         formEmail.value = { current_password: '', new_email: '', otp: '' };
         tahapEmail.value = 1;
+        emit('email-berubah');
     } else {
         pesanEmail.value = { teks: data?.message || 'Kode OTP salah atau kedaluwarsa.', tipe: 'error' };
     }
@@ -107,7 +113,7 @@ const handleVerifikasiOtpEmail = async () => {
 </script>
 
 <template>
-    <div class="mt-8 pt-6 border-t-2 border-dashed border-[#2B2318]">
+    <div class="mt-8 pt-6 border-t-2 border-[#2B2318]">
         <h3 class="text-[12px] font-bold text-black uppercase tracking-widest mb-4">Ganti Email Akun</h3>
 
         <div v-if="tahapEmail === 1" class="space-y-4">

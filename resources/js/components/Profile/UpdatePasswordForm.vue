@@ -22,22 +22,19 @@ const showPw = ref({
 
 const handleGantiPassword = async () => {
     if (isSavingPw.value) return;
-    pesanPassword.value = { teks: '', tipe: '' };
-    NProgress.start();
-
+    
     if (!formPassword.value.current_password || !formPassword.value.new_password || !formPassword.value.new_password_confirmation) {
         pesanPassword.value = { teks: 'Semua kolom password wajib diisi!', tipe: 'error' };
-        return;
     }
     if (formPassword.value.new_password !== formPassword.value.new_password_confirmation) {
         pesanPassword.value = { teks: 'Konfirmasi password baru tidak cocok!', tipe: 'error' };
-        return;
     }
     if (formPassword.value.new_password.length < 12) {
         pesanPassword.value = { teks: 'Password baru minimal 12 karakter!', tipe: 'error' };
-        return;
     }
 
+    pesanPassword.value = { teks: '', tipe: '' };
+    NProgress.start();
     isSavingPw.value = true;
 
     const payload = {
@@ -46,8 +43,15 @@ const handleGantiPassword = async () => {
         new_password_confirmation: formPassword.value.new_password_confirmation
     };
 
-    const { ok, data } = await api.put(`/profil/password`, payload);
+    const { ok, status, data } = await api.put(`/profil/password`, payload);
     NProgress.done();
+
+    if (status === 429) {
+        pesanPassword.value = { teks: 'Terlalu banyak request! Tunggu sebentar.', tipe: 'error' };
+        isSavingPw.value = false;
+        return;
+    }
+
 
     if (ok) {
         Swal.fire({
@@ -72,7 +76,7 @@ const handleGantiPassword = async () => {
 </script>
 
 <template>
-    <div class="mt-8 pt-6 border-t-2 border-dashed border-[#2B2318]">
+    <div class="mt-8 pt-6 border-t-2 border-[#2B2318]">
         <h3 class="text-[12px] font-bold text-black uppercase tracking-widest mb-4">Ganti Password</h3>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
@@ -156,7 +160,7 @@ const handleGantiPassword = async () => {
 
         <div class="mt-4 flex justify-end">
             <button @click="handleGantiPassword" type="button" :disabled="isSavingPw"
-                class="px-6 py-2 border-2 border-[#2B2318] bg-blue-400 text-black text-xs font-bold uppercase hover:bg-blue-500 transition-colors disabled:opacity-50">
+                class="px-6 py-2 z-10 border-2 border-[#2B2318] bg-blue-400 text-black text-xs font-bold uppercase hover:bg-blue-500 transition-colors">
                 {{ isSavingPw ? 'Menyimpan...' : 'Simpan Password' }}
             </button>
         </div>

@@ -17,8 +17,11 @@ class CekRole
             return $next($request);
         }
 
+        $roleTerbaru = $request->user() ? $request->user()->role : 'guest';
+
         return response()->json([
-            'message' => 'Akses Ditolak! Anda bukan Admin.'
+            'message' => 'Akses Ditolak! Role Anda telah diubah oleh sistem.',
+            'new_role' => $roleTerbaru
         ], 403);
     }
 }

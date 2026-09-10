@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import Navbar from '../../components/Layout/Navbar.vue';
@@ -22,7 +22,7 @@ let searchTimer = null;
 const sortBy = ref('created_at');
 const sortDir = ref('desc');
 
-const pagination = ref({ current_page: 1, last_page: 1, total: 0 });
+const pagination = ref({ current_page: 1, last_page: 1, total: 0, per_page: 10 });
 
 const modalTambahBuka = ref(false);
 const modalEditBuka = ref(false);
@@ -83,7 +83,8 @@ const tarikDataUser = async (page = 1) => {
         pagination.value = {
             current_page: data?.data?.current_page || 1,
             last_page: data?.data?.last_page || 1,
-            total: data?.data?.total || 0
+            total: data?.data?.total || 0,
+            per_page: data?.data?.per_page || 10
         };
     } else {
         setNotif(data?.message || 'Gagal memuat data user.', 'error');
@@ -91,31 +92,125 @@ const tarikDataUser = async (page = 1) => {
     isLoading.value = false;
 };
 
+const visiblePages = computed(() => {
+    const pages = [];
+    const current = pagination.value.current_page;
+    const last = pagination.value.last_page;
+
+    if (last <= 5) {
+        for (let i = 1; i <= last; i++) pages.push(i);
+    } else {
+        if (current <= 3) {
+            pages.push(1, 2, 3, 4, '...', last);
+        } else if (current <= last - 2) {
+            pages.push(1, '...', last - 3, last - 2, last - 1, last);
+        } else {
+            pages.push(1, '...', current - 1, current, current + 1, '...', last);
+        }
+    }
+    return pages;
+});
+
 const handleSearch = () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => { tarikDataUser(1); }, 400);
 };
 
 const ubahSort = (kolom) => {
-    if (sortBy.value === kolom) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-    else { sortBy.value = kolom; sortDir.value = 'asc'; }
+    if (sortBy.value === kolom) {
+        if (sortDir.value === 'asc') {
+            sortDir.value = 'desc';
+        } else {
+            sortBy.value = 'created_at';
+            sortDir.value = 'desc';
+        }
+    } else {
+        sortBy.value = kolom;
+        sortDir.value = 'asc';
+    }
+    
     tarikDataUser(1);
 };
 
-
 const hapusUser = async (user) => {
-    if (!confirm(`Yakin ingin menghapus akun "${user.name}" secara permanen?`)) return;
+
+    const result = await Swal.fire({
+        title: 'Yakin mau dihapus?',
+        text: `Akun "${user.name}" akan terhapus secara permanen!`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#FF4747',
+        cancelButtonColor: '#171A33',
+        confirmButtonText: 'Ya, Hapus!',
+        cancelButtonText: 'Batal',
+        background: '#FBF8F2',
+        color: '#1F2937'
+    });
+
+    if (!result.isConfirmed) return;
+
     const { ok, data } = await api.delete(`/admin/users/${user.id}`);
-    if (ok) setNotif(data.message || 'User berhasil dihapus!');
-    else setNotif(data.message || 'Gagal menghapus user.', 'error');
+
+    if (ok) {
+        Swal.fire({
+            title: 'Berhasil!',
+            text: data.message || 'User berhasil dihapus!',
+            icon: 'success',
+            background: '#FBF8F2',
+            color: '#1F2937',
+            timer: 2000,
+            showConfirmButton: false
+        });
+    } else {
+        Swal.fire({
+            title: 'Gagal!',
+            text: data.message || 'Gagal menghapus user.',
+            icon: 'error',
+            background: '#FBF8F2',
+            color: '#1F2937'
+        });
+    }
     tarikDataUser(pagination.value.current_page);
 };
 
 const resetSandi = async (user) => {
-    if (!confirm(`Reset password akun ${user.name} menjadi 'Sandibaru123!'?`)) return;
+
+    const result = await Swal.fire({
+        title: 'Reset Sandi?',
+        text: `Yakin mereset Sandi user "${user.name}"?`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#FF4747',
+        cancelButtonColor: '#171A33',
+        confirmButtonText: 'Ya, Reset!',
+        cancelButtonText: 'Batal',
+        background: '#FBF8F2',
+        color: '#1F2937'
+    });
+
+    if (!result.isConfirmed) return;
+
     const { ok, data } = await api.put(`/admin/users/${user.id}/password-reset`, {});
-    if (ok) setNotif(data.message || 'Password berhasil direset ke default!');
-    else setNotif(data.message || 'Gagal mereset password.', 'error');
+
+    if (ok) {
+        Swal.fire({
+            title: 'Berhasil!',
+            text: data.message || 'Sandi user direset menjadi "Sandibaru123!".',
+            icon: 'success',
+            background: '#FBF8F2',
+            color: '#1F2937',
+            timer: 2000,
+            showConfirmButton: false
+        });
+    } else {
+        Swal.fire({
+            title: 'Gagal!',
+            text: data.message || 'Gagal mereset sandi user.',
+            icon: 'error',
+            background: '#FBF8F2',
+            color: '#1F2937'
+        });
+    }
 };
 
 const bukaModalEdit = (user) => {
@@ -157,23 +252,33 @@ onMounted(async () => {
             </div>
 
             <UserTable :users="users" :is-loading="isLoading" :current-user="currentUser" :sort-by="sortBy"
-                :sort-dir="sortDir" @sort="ubahSort" @edit="bukaModalEdit" @delete="hapusUser"
-                @reset-sandi="resetSandi" />
+                :sort-dir="sortDir" :current-page="pagination.current_page" :per-page="pagination.per_page"
+                @sort="ubahSort" @edit="bukaModalEdit" @delete="hapusUser" @reset-sandi="resetSandi" />
 
             <div class="mt-4 flex justify-between items-center text-sm">
                 <span class="text-black font-semibold">
                     Halaman {{ pagination.current_page }} dari {{ pagination.last_page }} (Total {{ pagination.total }}
                     user)
                 </span>
-                <div class="flex space-x-2">
+
+                <div class="flex space-x-1">
                     <button @click="tarikDataUser(pagination.current_page - 1)" :disabled="pagination.current_page <= 1"
-                        class="px-4 py-2 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-[#FBF6EA]">
-                        ← Prev
+                        class="px-3 py-1.5 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-[#FBF6EA]">
+                        ←
                     </button>
+
+                    <template v-for="page in visiblePages" :key="page">
+                        <button v-if="page !== '...'" @click="tarikDataUser(page)"
+                            :class="['px-3 py-1.5 border-2 border-[#2B2318] text-xs font-bold transition-colors', pagination.current_page === page ? 'bg-[#2B2318] text-white' : 'bg-[#FBF6EA] hover:bg-[#EDE0BC]']">
+                            {{ page }}
+                        </button>
+                        <span v-else class="px-2 py-1.5 text-xs font-bold text-[#8A7F5E]">...</span>
+                    </template>
+
                     <button @click="tarikDataUser(pagination.current_page + 1)"
                         :disabled="pagination.current_page >= pagination.last_page"
-                        class="px-4 py-2 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-[#FBF6EA]">
-                        Next →
+                        class="px-3 py-1.5 border-2 border-[#2B2318] text-xs font-bold uppercase tracking-wider hover:bg-[#EDE0BC] transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-[#FBF6EA]">
+                        →
                     </button>
                 </div>
             </div>

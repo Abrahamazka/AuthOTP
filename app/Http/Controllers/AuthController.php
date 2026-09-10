@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Cache;
@@ -10,7 +11,7 @@ use App\Mail\OtpMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Facades\Http;
-use Tymon\JWTAuth\Facades\JWTAuth;
+use Illuminate\Auth\Events\Verified;
 
 class AuthController extends Controller
 {
@@ -44,6 +45,8 @@ class AuthController extends Controller
         $validatedData['password'] = Hash::make($validatedData['password']);
         $user = User::create($validatedData);
 
+        event(new Registered($user));
+
         return response()->json(['message' => 'Register berhasil', 'user' => $user], 201);
     }
 
@@ -73,12 +76,23 @@ class AuthController extends Controller
 
         $credentials = $request->only('email', 'password');
 
-        if (!$token = auth('api')->attempt($credentials)) {
+        /** @var \Illuminate\Contracts\Auth\StatefulGuard $auth */
+        $auth = auth('api');
+
+        if (!$token = $auth->attempt($credentials)) {
             return response()->json(['message' => 'Email atau Password salah!'], 401);
         }
 
-        $user = auth('api')->user();
+        /** @var \App\Models\User $user */
+        $user = $auth->user();
 
+        if (!$user->hasVerifiedEmail()) {
+            $auth->logout();
+            return response()->json([
+                'message' => 'Akun anda belum terverifikasi! Mohon cek email anda untuk memverifikasi Akun anda!',
+                'unverified' => true
+            ], 403);
+        }
 
         return response()->json(['status' => 'sukses', 'message' => 'Login berhasil', 'token' => $token, 'user' => $user], 200);
     }
@@ -106,6 +120,16 @@ class AuthController extends Controller
         }
 
         $user = User::where('email', $request->email)->first();
+
+        /** @var \Illuminate\Contracts\Auth\StatefulGuard $auth */
+        $auth = auth('api');
+
+        if (!$user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Akun anda belum terverifikasi! Mohon cek email anda untuk memverifikasi Akun anda!',
+                'unverified' => true
+            ], 403);
+        }
 
         $otp = random_int(10000000, 99999999);
         $hashedotp = Hash::make($otp);
@@ -149,17 +173,62 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        $token = auth('api')->login($user);
+        /** @var \Illuminate\Contracts\Auth\StatefulGuard $auth */
+        $auth = auth('api');
+
+        $token = $auth->login($user);
 
         return response()->json(['status' => 'sukses', 'message' => 'Login berhasil', 'token' => $token, 'user' => $user], 200);
     }
 
     public function logout()
     {
+        /** @var \Illuminate\Contracts\Auth\StatefulGuard $auth */
+        $auth = auth('api');
+
         try {
-            auth('api')->logout();
+            $auth->logout();
         } catch (\Exception $e) {
         }
         return response()->json(['status' => 'sukses', 'message' => 'Logout berhasil'], 200);
+    }
+
+    public function verifyEmail(Request $request, $id, $hash)
+    {
+        $user = User::find($id);
+
+        if (!$user) {
+            return response()->json(['message' => 'User tidak ditemukan.'], 404);
+        }
+        if (!hash_equals((string) $hash, sha1($user->getEmailForVerification()))) {
+            return response()->json(['message' => 'Link tidak valid atau sudah rusak.'], 403);
+        }
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'Email sudah diverifikasi sebelumnya.'], 200);
+        }
+        if ($user->markEmailAsVerified()) {
+            event(new Verified($user));
+        }
+        return response()->json(['message' => 'Email berhasil diverifikasi!'], 200);
+    }
+
+    public function resendVerificationEmail(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email'
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user) {
+            return response()->json(['message' => 'Email tidak terdaftar.'], 404);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['Email telah terverifikasi!'], 400);
+        }
+        $user->sendEmailVerificationNotification();
+
+        return response(['message' => 'Link verifikasi baru telah dikirim ke email Anda.'], 200);
     }
 }

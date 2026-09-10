@@ -7,10 +7,16 @@ import Forgotpw from './views/Auth/forgotpw.vue';
 import Admin from './views/pages/Admin.vue';
 import Index from './views/pages/index.vue';
 import Profile from './views/pages/profile.vue';
+import Verification from './components/Auth/Verification.vue';
+import AfterRegister from './views/Auth/AfterRegister.vue';
+
+
 
 const routes = [
     { path: '/register', component: Register, meta: { requiresGuest: true } },
+    { path: '/after-register', component: AfterRegister, meta: { requiresGuest: true } },
     { path: '/login', component: Login, meta: { requiresGuest: true } },
+    { path: '/verifikasi-email/:id/:hash', name: 'email-verification', component: Verification, meta: { requiresAuth: false } },
     { path: '/forgotpw', component: Forgotpw, meta: { requiresGuest: true } },
     { path: '/admin', component: Admin, meta: { requiresAuth: true, requiresAdmin: true } },
     { path: '/index', component: Index, meta: { requiresAuth: true, requiresUser: true } },
@@ -29,7 +35,6 @@ NProgress.configure({
     trickleSpeed: 200
 });
 
-NProgress.configure({ showSpinner: false });
 
 router.beforeEach((to, from, next) => {
     const token = localStorage.getItem('JWT_T');

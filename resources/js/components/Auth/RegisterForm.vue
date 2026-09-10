@@ -139,7 +139,7 @@ const handleRegister = async () => {
         return;
     }
 
-    const Toast = Swal.mixin({
+    const result = Swal.mixin({
         toast: true,
         position: "top-right",
         showConfirmButton: false,
@@ -147,16 +147,18 @@ const handleRegister = async () => {
         timerProgressBar: true
     });
 
-    if (ok) {
-
-        Toast.fire({
+    if (status === 201 || status === 200) {
+        result.fire({
             icon: "success",
-            title: data?.message || 'Registrasi berhasil! Silahkan Login kembali.'
+            title: data?.message || 'Registrasi berhasil'
         });
 
         setTimeout(() => {
-            router.push('/login');
-        }, 1500);
+            router.replace({
+                path: 'after-register',
+                state: { email: formEmail.value }
+            });
+        }, 1000);
     } else {
         let pesanError = data?.message || 'Registrasi gagal!';
 
@@ -164,7 +166,6 @@ const handleRegister = async () => {
             pesanError = Object.values(data.errors).flat().join('<br>');
         }
         emit('notify', { pesan: pesanError, tipe: 'error' });
-
     }
 
 

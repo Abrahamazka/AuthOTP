@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
-import nprogress from 'nprogress';
+import Swal from 'sweetalert2';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -24,7 +24,7 @@ const handleLoginPassword = async () => {
     }
 
     isLoading.value = true;
-    emit('notify', { pesan: '', tipe: '' });
+    emit('notify', { pesan: '', tipe: '' });[]
     NProgress.start();
 
     const payload = {
@@ -43,31 +43,94 @@ const handleLoginPassword = async () => {
         return;
     }
 
+    const result = Swal.mixin({
+        toast: true,
+        position: "top-right",
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true
+    });
+
     if (ok) {
         localStorage.setItem('JWT_T', data.token);
         localStorage.setItem('USER_ROLE', data.user.role);
 
-        emit('notify', { pesan: 'Login sukses! Anda akan dialihkan...', tipe: 'sukses' });
+        result.fire({
+            icon: "success",
+            title: 'Login sukses! Anda akan dialihkan...'
+        });
+
         setTimeout(() => {
             router.replace(data.user.role === 'admin' ? '/admin' : '/index');
         }, 1500);
     } else {
-        emit('notify', { pesan: 'Email atau password salah.', tipe: 'error' });
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
+
+        if (data?.unverified) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Akun belum aktif',
+                text: data.message,
+                showCancelButton: true,
+                confirmButtonText: 'Kirim ulang email verifikasi',
+                cancelButtonText: 'Tutup',
+                confirmButtonColor: '#171A33',
+                cancelButtonColor: '#6B7280'
+            }).then(async (res) => {
+                if (res.isConfirmed) {
+                    NProgress.start();
+                    const resend = await api.post('/email/resend-verification', { email: formEmail.value });
+                    NProgress.done();
+
+                    if (resend.status === 429) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Mohon Tunggu',
+                            text: 'Anda terlalu sering meminta link verifikasi. Silakan tunggu beberapa menit sebelum mencoba lagi.',
+                            confirmButtonColor: '#171A33'
+                        });
+                    } else if (resend.ok) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Berhasil',
+                            text: resend.data?.message || 'Berhasil mengirim ulang Link ke email!',
+                            confirmButtonColor: '#171A33'
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal',
+                            text: resend.data?.message || 'Gagal mengirim ulang email.',
+                            confirmButtonColor: '#171A33'
+                        });
+                    }
+                }
+            });
+        } else {
+            emit('notify', { pesan: data?.message || 'Email atau password salah', tipe: 'error' });
+        }
+        if (window.grecaptcha && captchaWidgetId !== null) {
+            window.grecaptcha.reset(captchaWidgetId);
+        }
     }
     isLoading.value = false;
 };
 
+const loadCaptcha = () => {
+    if (window.grecaptcha && window.grecaptcha.render) {
+        const captchaEl = document.getElementById('recaptcha-pw');
+        if (captchaEl && !captchaEl.hasChildNodes()) {
+            captchaWidgetId = window.grecaptcha.render(captchaEl, {
+                sitekey: '6LdkeHYtAAAAAAhlwlAwnsdTdAOs4N6GTu1kiyCJ'
+            });
+        }
+    } else {
+        setTimeout(loadCaptcha, 150);
+    }
+}
+
 onMounted(() => {
     nextTick(() => {
-        if (window.grecaptcha && window.grecaptcha.render) {
-            const captchaEl = document.getElementById('recaptcha-pw');
-            if (captchaEl && !captchaEl.hasChildNodes()) {
-                captchaWidgetId = window.grecaptcha.render(captchaEl, {
-                    sitekey: '6LdkeHYtAAAAAAhlwlAwnsdTdAOs4N6GTu1kiyCJ'
-                });
-            }
-        }
+        loadCaptcha();
     });
 });
 </script>
