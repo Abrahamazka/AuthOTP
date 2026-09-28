@@ -19,7 +19,7 @@ Route::post('/verify-otp', [PwresetController::class, 'verifyOtp'])->middleware(
 Route::post('/password-reset', [PwresetController::class, 'passwordReset'])->middleware('throttle:5,1');
 
 Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
-Route::post('/email/resend-verification', [AuthController::class, 'resendVerificationEmail'])->middleware('throttle:3,1');
+Route::post('/email/resend-verification', [AuthController::class, 'resendVerificationEmail'])->middleware('throttle:5,1');
 
 Route::middleware('auth:api')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -38,6 +38,9 @@ Route::middleware('auth:api')->group(function () {
 Route::middleware(['auth:api', 'role:admin', 'throttle:60,1'])->group(function () {
     Route::get('/admin/users', [AdminController::class, 'getAllUsers']);
     Route::post('/admin/users', [AdminController::class, 'createUser']);
+    Route::post('/admin/users/manyDelete', [AdminController::class, 'manyDelete']);
+    Route::post('/admin/users/manyUpdate', [AdminController::class, 'manyUpdate']);
+    Route::put('/admin/users/manyResetPassword', [AdminController::class, 'manyResetPassword']);
     Route::put('/admin/users/{id}', [AdminController::class, 'updateUserAdmin']);
     Route::delete('/admin/users/{id}', [AdminController::class, 'deleteUser']);
     Route::put('/admin/users/{id}/role', [AdminController::class, 'ubahRole']);

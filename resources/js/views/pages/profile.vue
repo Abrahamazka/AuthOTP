@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import ProfileDataForm from '../../components/Profile/ProfileDataForm.vue';
 import UpdateEmailForm from '../../components/Profile/UpdateEmailForm.vue';
 import UpdatePasswordForm from '../../components/Profile/UpdatePasswordForm.vue';
+import DeleteAccount from '../../components/Profile/DeleteAccount.vue';
 
 const router = useRouter();
 const profileDataRef = ref(null);
@@ -50,6 +51,7 @@ const handleEmailBerubah = () => {
                     <ProfileDataForm ref="profileDataRef" />
                     <UpdateEmailForm @email-berubah="handleEmailBerubah" />
                     <UpdatePasswordForm />
+                    <DeleteAccount />
 
                 </div>
             </div>

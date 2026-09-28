@@ -12,8 +12,8 @@ class AdminSeeder extends Seeder
     {
         User::create([
             'name'      => 'Superkara',
-            'email'     => 'karadmin@gmail.com',
-            'password'  => Hash::make('Admin123456'),
+            'email'     => 'noaa277@gmail.com',
+            'password'  => Hash::make('Admin1234567!'),
             'role'      => 'admin',
             
             'provinsi'  => 'JAWA TIMUR',

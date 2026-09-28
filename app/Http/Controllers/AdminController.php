@@ -12,26 +12,10 @@ use Illuminate\Validation\Rules\Password;
 
 class AdminController extends Controller
 {
-    public function getAllUsers(Request $request)
+    public function getAllUsers()
     {
-        $search = $request->query('search');
+        $users = User::orderBy('created_at', 'desc')->get();
 
-        $sortBy = $request->query('sort_by', 'created_at');
-        $sortDir = $request->query('sort_dir', 'desc');
-
-        $allowedSorts = ['name', 'email', 'role', 'kota'];
-        if (!in_array($sortBy, $allowedSorts)) {
-            $sortBy = 'created_at';
-        }
-        $sortDir = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
-
-        $users = User::when($search, function ($query, $search) {
-            return $query->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")
-                ->orWhere('kota', 'like', "%{$search}%");
-        })
-            ->orderBy($sortBy, $sortDir)
-            ->paginate(10);
         return response()->json(['message' => 'Berhasil mengambil data', 'data' => $users], 200);
     }
     public function deleteUser($id)
@@ -53,7 +37,10 @@ class AdminController extends Controller
 
     public function ubahRole(Request $request, $id)
     {
-        if ((int)$id === auth()->id()) {
+        /** @var \Illuminate\Contracts\Auth\StatefulGuard $auth */
+        $auth = auth('api');
+
+        if ((int)$id === $auth->id()) {
             return response()->json([
                 'message' => 'Anda tidak dapat mengubah role akun Anda sendiri!'
             ], 403);
@@ -175,5 +162,55 @@ class AdminController extends Controller
         $user->save();
 
         return response()->json(['message' => 'Data user berhasil diperbarui!'], 200);
+    }
+
+    public function manyDelete(Request $request)
+    {
+        $ids = $request->ids;
+
+        User::whereIn('id', $ids)->delete();
+        return response()->json(['message' => 'Data berhasil dihapus!']);
+    }
+
+    public function manyResetPassword(Request $request)
+    {
+        $ids = $request->ids;
+
+        User::whereIn('id', $ids)->update([
+            'password' => bcrypt('Sandibaru123!')
+        ]);
+
+        return response()->json(['message' => 'Sandi berhasil di reset!']);
+    }
+
+    public function manyUpdate(Request $request)
+    {
+        $ids = $request->ids;
+
+        if (!$ids || count($ids) === 0) {
+            return response()->json(['ok' => false, 'message' => 'Tidak ada user yang dipilih.'], 400);
+        }
+
+        $dataBerubah = array_filter([
+            'role'      => $request->role,
+            'provinsi'  => $request->provinsi,
+            'kota'      => $request->kota,
+            'kecamatan' => $request->kecamatan,
+            'kelurahan' => $request->kelurahan
+        ]);
+
+        if (empty($dataBerubah)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Tidak ada perubahan yang dilakukan.'
+            ], 400);
+        }
+
+        User::whereIn('id', $ids)->update($dataBerubah);
+
+        return response()->json([
+            'ok' => true,
+            'message' => count($ids) . 'user berhasil diperbarui!'
+        ]);
     }
 }

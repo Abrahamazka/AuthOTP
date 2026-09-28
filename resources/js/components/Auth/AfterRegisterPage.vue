@@ -100,7 +100,7 @@ onMounted(() => {
     const savedEmail = window.history.state?.email;
 
     if (!savedEmail) {
-        route.replace('/login');
+        router.replace('/login');
         return;
     }
     userEmail.value = savedEmail;
@@ -110,7 +110,16 @@ onMounted(() => {
 
     authChannel.onmessage = (event) => {
         if (event.data === 'success') {
-            router.replace('/login');
+            clearInterval(timerInterval);
+            authChannel.close();
+
+            Swal.fire({
+                icon: 'success',
+                title: 'Verifikasi Berhasil!',
+                text: 'Email anda berhasil diverifikasi, silahkan login untuk masuk ke akun anda.',
+            }).then(() => {
+                router.replace('/login');
+            });
         }
     }
 });

@@ -44,5 +44,5 @@ export const api = {
     get: (endpoint, headers) => request(endpoint, { method: 'GET', headers }),
     post: (endpoint, body, headers) => request(endpoint, { method: 'POST', body, headers }),
     put: (endpoint, body, headers) => request(endpoint, { method: 'PUT', body, headers }),
-    delete: (endpoint, headers) => request(endpoint, { method: 'DELETE', body, headers }),
+    delete: (endpoint, body, headers) => request(endpoint, { method: 'DELETE', body, headers }),
 };
