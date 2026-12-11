@@ -37,6 +37,7 @@ Route::middleware('auth:api')->group(function () {
 
 Route::middleware(['auth:api', 'role:admin', 'throttle:60,1'])->group(function () {
     Route::get('/admin/users', [AdminController::class, 'getAllUsers']);
+    Route::get('/admin/filter-options', [AdminController::class, 'getFilterOptions']);
     Route::post('/admin/users', [AdminController::class, 'createUser']);
     Route::post('/admin/users/manyDelete', [AdminController::class, 'manyDelete']);
     Route::post('/admin/users/manyUpdate', [AdminController::class, 'manyUpdate']);

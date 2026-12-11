@@ -1,56 +1,30 @@
-import { ref, computed } from "vue";
-import Fuse from "fuse.js";
+import { ref, watch } from "vue";
 
-export function useSearchAndFilter(masterData) {
+export function useSearchAndFilter() {
     const searchQuery = ref('');
+    const debouncedSearchQuery = ref('');
+
+    const roleFilter = ref('');
+    const nilaiFilter = ref([]);
     const kategoriFilter = ref('');
-    const nilaiFilter = ref('');
-    const isSuggestion = ref(false);
+
     const sortBy = ref('created_at');
     const sortDir = ref('desc');
 
-    const fuseOptions = {
-        keys: ['name', 'email', 'kota'],
-        threshold: 0.3
-    };
-
-    const filteredOptions = computed(() => {
-        if (!kategoriFilter.value || !masterData.value) return [];
-        const dataUnik = [...new Set(masterData.value.map(u => u[kategoriFilter.value]))];
-        return dataUnik.filter(item => item).sort();
-    });
-
-    const filteredData = computed(() => {
-        isSuggestion.value = false;
-        let hasilFilter = masterData.value || [];
-        if (kategoriFilter.value && nilaiFilter.value) {
-            hasilFilter = hasilFilter.filter(u => u[kategoriFilter.value] === nilaiFilter.value);
-        }
-        if (!searchQuery.value.trim()) {
-            return hasilFilter;
-        }
-        const adata = JSON.parse(JSON.stringify(hasilFilter));
-        const MFuse = new Fuse(adata, fuseOptions);
-        let hasil = MFuse.search(searchQuery.value).map(result => result.item);
-
-        if (hasil.length > 0) return hasil;
-    });
-
-    const sortedData = computed(() => {
-        const arr = [...filteredData.value];
-
-        arr.sort((a, b) => {
-            let valA = a[sortBy.value] || '';
-            let valB = b[sortBy.value] || '';
-
-            if (valA < valB) return sortDir.value === 'asc' ? -1 : 1;
-            if (valA > valB) return sortDir.value === 'asc' ? 1 : -1;
-            return 0;
-        });
-        return arr;
+    let debounceTimer = null;
+    watch(searchQuery, (newValue) => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            debouncedSearchQuery.value = newValue;
+        }, 300);
     });
 
     const ubahSort = (kolom) => {
+        if (kolom === 'created_at') {
+            sortBy.value = 'created_at';
+            sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc';
+            return;
+        }
         if (sortBy.value === kolom) {
             if (sortDir.value === 'asc') {
                 sortDir.value = 'desc';
@@ -63,15 +37,15 @@ export function useSearchAndFilter(masterData) {
             sortDir.value = 'asc';
         }
     };
+
     return {
         searchQuery,
+        debouncedSearchQuery,
         kategoriFilter,
         nilaiFilter,
-        isSuggestion,
+        roleFilter,
         sortBy,
         sortDir,
-        filteredOptions,
-        sortedData,
         ubahSort
     }
 }
