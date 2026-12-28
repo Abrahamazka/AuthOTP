@@ -36,12 +36,15 @@ async function request(endpoint, options = {}) {
 
         return { ok: res.ok, status: res.status, data };
     } catch (e) {
+        if (e.name = 'AbortedError') {
+            return { ok: false, aborted: true, status: 0, data: null };
+        }
         return { ok: false, status: 500, data: { message: 'Gagal terhubung ke server.' } };
     }
 }
 
 export const api = {
-    get: (endpoint, headers) => request(endpoint, { method: 'GET', headers }),
+    get: (endpoint, headers, options = {}) => request(endpoint, { ...options, method: 'GET', headers }),
     post: (endpoint, body, headers) => request(endpoint, { method: 'POST', body, headers }),
     put: (endpoint, body, headers) => request(endpoint, { method: 'PUT', body, headers }),
     delete: (endpoint, body, headers) => request(endpoint, { method: 'DELETE', body, headers }),

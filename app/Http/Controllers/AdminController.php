@@ -43,18 +43,8 @@ class AdminController extends Controller
         if ($request->has('roles') && is_array($request->roles)) {
             $query->whereIn('role', $request->roles);
         }
-        if ($request->has('kotas') && is_array($request->kotas)) {
-            $query->whereIn('kota', $request->kotas);
-        }
-        if ($request->has('provinsis') && is_array($request->provinsis)) {
-            $query->whereIn('provinsi', $request->provinsis);
-        }
-        if ($request->has('kecamatans') && is_array($request->kecamatans)) {
-            $query->whereIn('kecamatan', $request->kecamatans);
-        }
-        if ($request->has('kelurahans') && is_array($request->kelurahans)) {
-            $query->whereIn('kelurahan', $request->kelurahans);
-        }
+        $this->applyWilayahFilter($query, $request);
+
         if ($request->filled('date_preset')) {
             switch ($request->date_preset) {
                 case 'today':
@@ -106,6 +96,45 @@ class AdminController extends Controller
                 'user' => $totalUser
             ]
         ], 200);
+    }
+
+    private function applyWilayahFilter($query, Request $request): void
+    {
+        $allpath = collect([
+            ...($request->input('provinsis', []) ?: []),
+            ...($request->input('kotas', []) ?: []),
+            ...($request->input('kecamatans', []) ?: []),
+            ...($request->input('kelurahans', []) ?: []),
+        ])
+            ->filter(fn($path) => is_string($path) && trim($path) !== '')
+            ->map(fn($path) => trim($path))
+            ->unique()
+            ->values();
+
+        if ($allpath->isEmpty()) {
+            return;
+        }
+
+        $leafNodes = $allpath->filter(function ($path) use ($allpath) {
+            $prefix = $path . '|';
+            return !$allpath->contains(fn($other) => $other !== $path && str_starts_with($other, $prefix));
+        })->values();
+
+        $columns = ['provinsi', 'kota', 'kecamatan', 'kelurahan'];
+
+        $query->where(function ($outerQuery) use ($leafNodes, $columns) {
+            foreach ($leafNodes as $leaf) {
+                $parts = explode('|', $leaf);
+
+                $outerQuery->orWhere(function ($branchQuery) use ($parts, $columns) {
+                    foreach ($parts as $index => $value) {
+                        if (isset($columns[$index]) && $value !== '') {
+                            $branchQuery->where($columns[$index], $value);
+                        }
+                    }
+                });
+            }
+        });
     }
 
     private function findCloseSuggestion(string $search, array $candidateIds): ?string
@@ -366,7 +395,7 @@ class AdminController extends Controller
         if (!in_array($kategori, $allowedKategori)) {
             return response()->json([
                 'message' => 'Kategori filter tidak valid.',
-                'data'    => []
+                'data' => []
             ], 400);
         }
 
@@ -374,47 +403,105 @@ class AdminController extends Controller
             ->whereNotNull($kategori)
             ->where($kategori, '!=', '');
 
-        if (in_array($kategori, ['kota', 'kecamatan', 'kelurahan']) && is_array($request->query('provinsis')) && count($request->query('provinsis')) > 0) {
-            $query->whereIn('provinsi', $request->query('provinsis'));
+        $provinsis = array_filter((array) $request->query('provinsis', []));
+        $kotas = array_filter((array) $request->query('kotas', []));
+        $kecamatans = array_filter((array) $request->query('kecamatans', []));
+
+        if ($kategori === 'kota' && count($provinsis) > 0) {
+            $query->whereIn('provinsi', $provinsis);
+        } elseif ($kategori === 'kecamatan') {
+            if (count($kotas) > 0) {
+                $this->applyParentsPaths($query, $kotas, ['provinsi', 'kota']);
+            } elseif (count($provinsis) > 0) {
+                $query->whereIn('provinsi', $provinsis);
+            }
+        } elseif ($kategori === 'kelurahan') {
+            if (count($kecamatans) > 0) {
+                $this->applyParentsPaths($query, $kecamatans, ['provinsi', 'kota', 'kecamatan']);
+            } elseif (count($kotas) > 0) {
+                $this->applyParentsPaths($query, $kotas, ['provinsi', 'kota']);
+            } elseif (count($provinsis) > 0) {
+                $query->whereIn('provinsi', $provinsis);
+            }
         }
-        if (in_array($kategori, ['kecamatan', 'kelurahan']) && is_array($request->query('kotas')) && count($request->query('kotas')) > 0) {
-            $query->whereIn('kota', $request->query('kotas'));
-        }
-        if ($kategori === 'kelurahan' && is_array($request->query('kecamatans')) && count($request->query('kecamatans')) > 0) {
-            $query->whereIn('kecamatan', $request->query('kecamatans'));
-        }
+
         if ($search) {
             $query->where($kategori, 'LIKE', '%' . $search . '%');
         }
 
-        $query->orderBy($kategori, 'asc');
-        $options = [];
+        $options = collect();
 
         if ($kategori === 'provinsi') {
-            $options = $query->select('provinsi')->distinct()->take(50)->get()->map(fn($item) => [
-                'id' => $item->provinsi,
-                'label' => $item->provinsi 
-            ]);
+            $options = $query->select('provinsi')
+                ->distinct()
+                ->orderBy('provinsi', 'asc')
+                ->take(100)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => $item->provinsi,
+                    'label' => $item->provinsi,
+                    'parent' => null,
+                ]);
         } elseif ($kategori === 'kota') {
-            $options = $query->select('kota', 'provinsi')->distinct()->take(50)->get()->map(fn($item) => [
-                'id' => $item->kota,
-                'label' => $item->kota . '('. $item->provinsi .')'
-            ]);
+            $options = $query->select('provinsi', 'kota')
+                ->distinct()
+                ->orderBy('provinsi', 'asc')
+                ->orderBy('kota', 'asc')
+                ->take(100)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => "{$item->provinsi}|{$item->kota}",
+                    'label' => $item->kota,
+                    'parent' => $item->provinsi,
+                ]);
         } elseif ($kategori === 'kecamatan') {
-            $options = $query->select('kecamatan', 'kota')->distinct()->take(50)->get()->map(fn($item) => [
-                'id' => $item->kecamatan,
-                'label' => $item->kecamatan . '('. $item->kota .')'
-            ]);
+            $options = $query->select('provinsi', 'kota', 'kecamatan')
+                ->distinct()
+                ->orderBy('provinsi', 'asc')
+                ->orderBy('kota', 'asc')
+                ->orderBy('kecamatan', 'asc')
+                ->take(100)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => "{$item->provinsi}|{$item->kota}|{$item->kecamatan}",
+                    'label' => $item->kecamatan,
+                    'parent' => "{$item->kota} ({$item->provinsi})",
+                ]);
         } elseif ($kategori === 'kelurahan') {
-            $options = $query->select('kelurahan', 'kecamatan')->distinct()->take(50)->get()->map(fn($item) => [
-                'id' => $item->kelurahan ,
-                'label' => $item->kelurahan . '('. $item->kecamatan .')'
-            ]);
+            $options = $query->select('provinsi', 'kota', 'kecamatan', 'kelurahan')
+                ->distinct()
+                ->orderBy('provinsi', 'asc')
+                ->orderBy('kota', 'asc')
+                ->orderBy('kecamatan', 'asc')
+                ->orderBy('kelurahan', 'asc')
+                ->take(100)
+                ->get()
+                ->map(fn($item) => [
+                    'id' => "{$item->provinsi}|{$item->kota}|{$item->kecamatan}|{$item->kelurahan}",
+                    'label' => $item->kelurahan,
+                    'parent' => "{$item->kecamatan} ({$item->kota})",
+                ]);
         }
 
         return response()->json([
             'message' => 'Berhasil mengambil opsi!',
-            'data' => $options
-        ],200);
+            'data' => $options->values()
+        ], 200);
+    }
+
+    private function applyParentsPaths($query, array $paths, array $columns): void
+    {
+        $query->where(function ($outerQuery) use ($paths, $columns) {
+            foreach ($paths as $path) {
+                $parts = explode('|', (string) $path);
+                $outerQuery->orWhere(function ($branchQuery) use ($parts, $columns) {
+                    foreach ($columns as $index => $col) {
+                        if (isset($parts[$index]) && $parts[$index] !== '') {
+                            $branchQuery->where($col, $parts[$index]);
+                        }
+                    }
+                });
+            }
+        });
     }
 }

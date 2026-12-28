@@ -58,7 +58,7 @@ const fetchLevelOptions = async (level, pruneInvalid = false) => {
         drafts.value.provinsi.forEach(p => params.append('provinsis[]', p));
     }
     if (['kecamatan', 'kelurahan'].includes(level)) {
-        drafts.value.provinsi.forEach(k => params.append('kotas[]', k));
+        drafts.value.kota.forEach(k => params.append('kotas[]', k));
     }
     if (level === 'kelurahan') {
         drafts.value.kecamatan.forEach(kec => params.append('kecamatans[]', kec));
@@ -106,27 +106,25 @@ const handleSearchInput = (level) => {
     searchTimers[level] = setTimeout(() => fetchLevelOptions(level, false), 350);
 };
 
-const toggleItem = async (level, itemId) => {
+const toggleItem = (level, itemId) => {
     const list = drafts.value[level];
     const idx = list.indexOf(itemId);
     const isAdding = idx === -1;
 
-    if (isAdding) list.push(itemId);
-    else list.splice(idx, 1);
+    if (isAdding) {
+        list.push(itemId);
+    } else {
+        list.splice(idx, 1);
 
-    const order = ['provinsi', 'kota', 'kecamatan', 'kelurahan'];
-    const currentIdx = order.indexOf(level);
+        const order = ['provinsi', 'kota', 'kecamatan', 'kelurahan'];
+        const currentIdx = order.indexOf(level);
+        const prefix = `${itemId}|`;
 
-    if (isAdding && currentIdx < order.length - 1) {
-        const nextLevel = order[currentIdx + 1];
-        searchMap.value[nextLevel] = '';
-        activeLevel.value = nextLevel;
-        await fetchLevelOptions(nextLevel, true);
-    } else if (!isAdding && currentIdx < order.length - 1) {
         for (let i = currentIdx + 1; i < order.length; i++) {
             const childLevel = order[i];
-            searchMap.value[childLevel] = '';
-            await fetchLevelOptions(childLevel, true);
+            drafts.value[childLevel] = drafts.value[childLevel].filter(
+                childId => !childId.startsWith(prefix)
+            );
         }
     }
 };
@@ -134,10 +132,32 @@ const toggleItem = async (level, itemId) => {
 const getGroupedOptions = (level) => {
     const options = optionsMap.value[level] || [];
     const selected = drafts.value[level] || [];
-    if (selected.length === 0) return { terpilih: [], lainnya: options };
+
+    const terpilih = selected.length > 0
+        ? options.filter(item => selected.includes(item.id))
+        : [];
+    const lainnyaRaw = selected.length > 0
+        ? options.filter(item => !selected.includes(item.id))
+        : options;
+
+    const groupsMap = new Map();
+    lainnyaRaw.forEach(item => {
+        const groupKey = item.parent || '';
+        if (!groupsMap.has(groupKey)) {
+            groupsMap.set(groupKey, []);
+        }
+        groupsMap.get(groupKey).push(item);
+    });
+
+    const lainnyaGroups = Array.from(groupsMap.entries()).map(([parent, items]) => ({
+        parent,
+        items
+    }));
+
     return {
-        terpilih: options.filter(item => selected.includes(item.id)),
-        lainnya: options.filter(item => !selected.includes(item.id))
+        terpilih,
+        lainnyaGroups,
+        hasLainnya: lainnyaRaw.length > 0
     };
 };
 
@@ -175,8 +195,8 @@ const highlightText = (text, search) => {
     <div class="z-30 relative">
 
         <button type="button" @click.stop="bukaPopover"
-            :class="totalAppliedCount > 0 ? 'bg-[#EED148]' : 'hover:bg-[#EDE0BC],'"
-            class=" h-9 px-3.5 border-2 border-[#2B2318] text-xs font-bold uppercase gap-2 bg-white flex items-center transition-colors">
+            :class="totalAppliedCount > 0 ? 'bg-[#EED148]' : 'bg-white hover:bg-[#EED0BC]'"
+            class="h-9 px-3.5 border-2 border-[#2B2318] text-xs font-bold uppercase gap-2 flex items-center tranition-color cursor-pointer">
             <span>WILAYAH</span>
             <span v-if="totalAppliedCount > 0"
                 class="px-1.5 py-0.5 text-[10px] font-black bg-[#2B2318] text-[#FBF6EA] leading-none">
@@ -205,18 +225,18 @@ const highlightText = (text, search) => {
                                 {{ drafts[lvl.key].length }} dipilih
                             </span>
                         </div>
-                        <span class="text-[10px] font-black text-[#2B2318]">{{ activeLevel === lvl.key ? '▼' : '▶'
+                        <span class="text-[10px] font-black text-[#2B2318]">{{ activeLevel === lvl.key ? '▲' : '▼'
                             }}</span>
                     </button>
 
                     <div v-if="activeLevel === lvl.key" class="border-t-2 border-[#2B2318] bg-white">
-                        <div class="p-2 bg-[#FBF6EA] border-b-2 border-[#2B2318]">
+                        <div class="p-2 bg-[#FBF6EA] border-b-2 border-[#2B2318]">          
                             <input type="text" v-model="searchMap[lvl.key]" @input="handleSearchInput(lvl.key)"
                                 :placeholder="lvl.placeholder"
                                 class="w-full h-8 px-2.5 border-2 border-[#2B2318] bg-white text-xs font-bold uppercase tracking-wider focus:outline-none focus:bg-[#EDE0BC]">
                         </div>
 
-                        <div class="max-h-40 overflow-y-auto">
+                        <div class="max-h-48 overflow-y-auto">
                             <div v-if="loadingMap[lvl.key]"
                                 class="px-3 py-6 text-[11px] font-bold text-center text-[#8A7F5E] animate-pulse uppercase tracking-widest">
                                 Memuat data...
@@ -224,23 +244,36 @@ const highlightText = (text, search) => {
                             <template v-else>
                                 <div v-if="getGroupedOptions(lvl.key).terpilih.length > 0">
                                     <div
-                                        class="px-3 py-1 bg-[#EDE0BC] text-[10px] font-black uppercase tracking-widest text-[#2B2318]">
+                                        class="px-3 py-1 bg-[#EDE0BC] text-[10px] font-black text-[#2B2318] uppercase tracking-widest">
                                         Terpilih</div>
                                     <label v-for="item in getGroupedOptions(lvl.key).terpilih"
                                         :key="'sel-' + lvl.key + '-' + item.id"
-                                        class="flex items-center px-3 py-1.5 bg-[#FBF6EA] hover:bg-[#D4C4FA] transition-colors cursor-pointer">
-                                        <input type="checkbox" :checked="true" @change="toggleItem(lvl.key, item.id)"
-                                            class="mr-2 accent-[#2B2318] w-4 h-4 shrink-0 cursor-pointer" />
-                                        <span class="text-xs font-bold uppercase truncate"
-                                            v-html="highlightText(item.label, searchMap[lvl.key])"></span>
-                                    </label>
-                                    <div v-if="getGroupedOptions(lvl.key).lainnya.length > 0">
-                                        <div v-if="getGroupedOptions(lvl.key).terpilih.length > 0"
-                                            class="px-3 py-1 bg-[#E6E1D6] text-[10px] font-black uppercase tracking-widest text-[#6B6045] border-t border-[#2B2318]">
-                                            Lainnya
+                                        class="flex items-center justify-between gap-2 px-3 py-1.5 bg-[#FBF6EA] hover:bg-[#D4C4FA] cursor-pointer transition-colors">
+                                        <div class="flex items-center min-w-0">
+                                            <input type="checkbox" :checked="true"
+                                                @change="toggleItem(lvl.key, item.id)"
+                                                class="mr-2 accent-[#2B2318] w-4 h-4 shrink-0 cursor-pointer">
+                                            <span class="text-xs font-bold uppercase truncate"
+                                                v-html="highlightText(item.label, searchMap[lvl.key])"></span>
                                         </div>
-                                        <label v-for="item in getGroupedOptions(lvl.key).lainnya"
-                                            :key="'opt-' + lvl.key + '-' + item.id"
+                                        <span v-if="item.parent"
+                                            class="text-[10px] font-bold uppercase text-[#6B6045] shrink-0 truncate max-w-[45%]">
+                                            {{ item.parent }}
+                                        </span>
+                                    </label>
+                                </div>
+                                <div v-if="getGroupedOptions(lvl.key).hasLainnya">
+                                    <div v-if="getGroupedOptions(lvl.key).terpilih.length > 0 && lvl.key === 'provinsi'"
+                                        class="px-3 py-1.5 text-[10px] bg-[#E6E1D6] font-black uppercase text-[#6B6045] tracking-widest border-t border-[#2B2318]">
+                                        Lainnya
+                                    </div>
+                                    <template v-for="(group, gIdx) in getGroupedOptions(lvl.key).lainnyaGroups"
+                                        :key="'grp-' + lvl.key + '-' + (group.parent || gIdx)">
+                                        <div v-if="group.parent"
+                                            class="px-3 py-1 bg-[#E6E1D6] text-[10px] font-black uppercase tracking-wider text-[#2B2318] border-y border-[#DED2AE]">
+                                            {{ group.parent }}
+                                        </div>
+                                        <label v-for="item in group.items" :key="'opt-' + lvl.key + '-' + item.id"
                                             class="flex items-center px-3 py-1.5 hover:bg-[#EDE0BC] transition-colors cursor-pointer">
                                             <input type="checkbox" :checked="false"
                                                 @change="toggleItem(lvl.key, item.id)"
@@ -249,13 +282,11 @@ const highlightText = (text, search) => {
                                                 v-html="highlightText(item.label, searchMap[lvl.key])">
                                             </span>
                                         </label>
-                                    </div>
+                                    </template>
                                 </div>
-
-                                <div v-if="getGroupedOptions(lvl.key).terpilih.length === 0 && getGroupedOptions(lvl.key).lainnya.length === 0"
+                                <div v-if="getGroupedOptions(lvl.key).terpilih.length === 0 && !getGroupedOptions(lvl.key).hasLainnya"
                                     class="px-3 py-4 text-xs font-bold text-gray-500 uppercase text-center">
-                                    Tidak ada data
-                                </div>
+                                    Tidak ada data</div>
                             </template>
                         </div>
                     </div>

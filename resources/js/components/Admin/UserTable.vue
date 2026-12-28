@@ -9,11 +9,15 @@ const props = defineProps({
     sortDir: { type: String, default: 'desc' },
     currentPage: { type: Number, default: 1 },
     perPage: { type: Number, default: 10 },
-    kategoriLokasi: { type: String, default: '' },
     selectedUsers: { type: Array, default: () => [] },
     searchKeyword: { type: String, default: '' },
     isTypoFallback: { type: Boolean, default: false },
-    suggestedSearch: { type: String, default: '' }
+    suggestedSearch: { type: String, default: '' },
+    kategoriLokasi: { type: String, default: '' },
+    wilayahFilters: {
+        type: Object,
+        default: () => ({ provinsi: [], kota: [], kecamatan: [], kelurahan: [] })
+    },
 });
 
 const emit = defineEmits(['sort', 'change-role', 'view', 'edit', 'delete', 'reset-sandi', 'update:selected']);
@@ -58,12 +62,79 @@ const warnaRetro = (name) => {
     return colors[charCode % colors.length];
 };
 
+const levelWilayahAktif = computed(() => {
+    const wf = props.wilayahFilters || {};
+    const aktif = [];
+    if (wf.provinsi?.length > 0) aktif.push('provinsi');
+    if (wf.kota?.length > 0) aktif.push('kota');
+    if (wf.kecamatan?.length > 0) aktif.push('kecamatan');
+    if (wf.kelurahan?.length > 0) aktif.push('kelurahan');
+    return aktif;
+});
+
 const kolomLokasi = computed(() => {
+    if (levelWilayahAktif.value.length > 1) return 'WILAYAH';
+    if (levelWilayahAktif.value.length === 1) {
+        return levelWilayahAktif.value[0].toUpperCase();
+    }
     if (props.kategoriLokasi === 'provinsi') return 'PROVINSI';
     if (props.kategoriLokasi === 'kecamatan') return 'KECAMATAN';
     if (props.kategoriLokasi === 'kelurahan') return 'KELURAHAN';
     return 'KOTA';
 });
+
+const sortKolomLokasi = computed(() => {
+    if (levelWilayahAktif.value.length === 1) {
+        return levelWilayahAktif.value[0];
+    }
+    return props.kategoriLokasi || 'kota';
+});
+
+const getTampilanWilayah = (user) => {
+    const wf = props.wilayahFilters || {};
+    const normalize = (val) => String(val || '').trim().toUpperCase();
+
+    const hierarki = [
+        { key: 'kelurahan', parts: [user.provinsi, user.kota, user.kecamatan, user.kelurahan] },
+        { key: 'kecamatan', parts: [user.provinsi, user.kota, user.kecamatan] },
+        { key: 'kota', parts: [user.provinsi, user.kota] },
+        { key: 'provinsi', parts: [user.provinsi] }
+    ];
+
+    for (const level of hierarki) {
+        const daftarFilter = wf[level.key] || [];
+        if (daftarFilter.length === 0) continue;
+        if (level.parts.some(p => !p)) continue;
+
+        const userPath = level.parts.map(normalize).join('|');
+        const cocok = daftarFilter.some(f => normalize(f) === userPath);
+
+        if (cocok) {
+            return {
+                utama: level.parts[level.parts.length - 1],
+                induk: level.parts.length > 1 ? level.parts[level.parts.length - 2] : ''
+            };
+        }
+    }
+
+    const fallbackLevel = props.kategoriLokasi || 'kota';
+    if (fallbackLevel === 'kelurahan') {
+        return { utama: user.kelurahan || '-', induk: user.kecamatan || '' };
+    } if (fallbackLevel === 'kecamatan') {
+        return { utama: user.kecamatan || '-', induk: user.kota || '' };
+    } if (fallbackLevel === 'provinsi') {
+        return { utama: user.provinsi || '-', induk: '' };
+    }
+    return { utama: user.kota || '-', induk: user.provinsi || '' };
+};
+
+const usersDenganWilayah = computed(() => {
+    return props.users.map(u => ({
+        ...u,
+        tampilanWilayah: getTampilanWilayah(u)
+    }));
+});
+
 
 const activeHighLightKeyword = computed(() => {
     if (props.isTypoFallback && props.suggestedSearch) {
@@ -137,10 +208,11 @@ const formatJam = (tanggal) => {
                                 '↓') : '' }}</span>
                         </th>
 
-                        <th @click="$emit('sort', 'kota')"
+                        <th @click="$emit('sort', sortKolomLokasi)"
                             class="w-[11%] p-3 border-r border-[#DED2AE] font-bold text-center cursor-pointer hover:bg-[#EDE0BC] transition-colors">
-                            {{ kolomLokasi }} Domisili <span class="ml-1 text-[#8A7F5E]">{{ sortBy === 'kota' ? (sortDir
-                                === 'asc' ? '↑' : '↓') : '' }}</span>
+                            {{ kolomLokasi }} Domisili <span class="ml-1 text-[#8A7F5E]">{{ sortBy === sortKolomLokasi ?
+                                (sortDir
+                                    === 'asc' ? '↑' : '↓') : '' }}</span>
                         </th>
 
                         <th @click="$emit('sort', 'created_at')"
@@ -181,7 +253,7 @@ const formatJam = (tanggal) => {
                         </td>
                     </tr>
 
-                    <tr v-else v-for="(u, index) in users" :key="u.id" class="hover:bg-[#EDE0BC] transition-colors">
+                    <tr v-else v-for="(u, index) in usersDenganWilayah" :key="u.id" class="hover:bg-[#EDE0BC] transition-colors">
 
                         <td class="p-4 text-center border-r border-[#DED2AE]">
                             <input v-if="u.id !== currentUser?.id" type="checkbox"
@@ -222,8 +294,15 @@ const formatJam = (tanggal) => {
                             </span>
                         </td>
 
-                        <td class="p-4 text-black border-r border-[#DED2AE] uppercase text-xs font-bold text-center">
-                            {{ u[kategoriLokasi || 'kota'] || '-' }}
+                        <td class="p-3 text-center border-r border-[#DED2AE] uppercase">
+                            <div class="text-xs font-bold text-[#2B2318] truncate" :title="u.tampilanWilayah.utama">
+                                {{ u.tampilanWilayah.utama }}
+                            </div>
+                            <div v-if="u.tampilanWilayah.induk"
+                                class="text-[10px] font-medium text-[#8A7F5E] mt-0.5 truncate"
+                                :title="u.tampilanWilayah.induk">
+                                {{ u.tampilanWilayah.induk }}
+                            </div>
                         </td>
 
                         <td class="p-3 text-center border-r border-[#DED2AE] whitespace-nowrap">

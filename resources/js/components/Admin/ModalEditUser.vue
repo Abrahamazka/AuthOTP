@@ -25,7 +25,7 @@ const cekPerubahan = () => {
     const ubah = formEdit.value;
 
     return ubah.name !== asli.name ||
-        ubah.email !== asli.email ||
+        ubah.email !== asli.email || 
         ubah.role !== asli.role ||
         ubah.provinsi !== (asli.provinsi || '') ||
         ubah.kota !== (asli.kota || '') ||

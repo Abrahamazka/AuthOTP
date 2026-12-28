@@ -5,19 +5,24 @@ export function useSearchAndFilter() {
     const debouncedSearchQuery = ref('');
 
     const roleFilter = ref('');
-    const nilaiFilter = ref([]);
-    const kategoriFilter = ref('');
 
     const sortBy = ref('created_at');
     const sortDir = ref('desc');
 
     let debounceTimer = null;
-    watch(searchQuery, (newValue) => {
+    watch(searchQuery, (Val) => {
         clearTimeout(debounceTimer);
+        if (val === debouncedSearchQuery.value) return;
         debounceTimer = setTimeout(() => {
             debouncedSearchQuery.value = newValue;
         }, 300);
     });
+
+    const setSearchTanpaDebounce = (val = '') => {
+        clearTimeout(debounceTimer);
+        searchQuery.value = val;
+        debouncedSearchQuery.value = val;
+    };
 
     const ubahSort = (kolom) => {
         if (kolom === 'created_at') {
@@ -41,11 +46,10 @@ export function useSearchAndFilter() {
     return {
         searchQuery,
         debouncedSearchQuery,
-        kategoriFilter,
-        nilaiFilter,
         roleFilter,
         sortBy,
         sortDir,
-        ubahSort
+        ubahSort,
+        setSearchTanpaDebounce
     }
 }

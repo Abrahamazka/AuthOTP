@@ -1,9 +1,13 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { api } from '../../services/api';
 import { useSearchAndFilter } from '../../composables/useSearchAndFilter.js';
 import { useUserActions } from '../../composables/useUserActions.js';
+import { useAdminSyncUrl } from '../../composables/useAdminUrlSync.js';
+import { useSearchHistory } from '../../composables/useSearchHistory.js';
+import AdminPagination from '../../components/Admin/AdminPagination.vue';
+import AdminActiveFilters from '../../components/Admin/AdminActiveFilters.vue';
 import Navbar from '../../components/Layout/Navbar.vue';
 import UserTable from '../../components/Admin/UserTable.vue';
 import ModalEditUser from '../../components/Admin/ModalEditUser.vue';
@@ -12,7 +16,9 @@ import ModalEditUserBanyak from '../../components/Admin/ModalEditUserBanyak.vue'
 import ModalViewUser from '../../components/Admin/ModalViewUser.vue';
 import ModalFilterDropdown from '../../components/Admin/ModalFilterDropdown.vue';
 import Swal from 'sweetalert2';
+
 const router = useRouter();
+const route = useRoute();
 
 const currentUser = ref(null);
 const isLoading = ref(false);
@@ -26,12 +32,18 @@ const modalEditUserBanyakBuka = ref(false);
 const modalViewBuka = ref(false);
 const userToView = ref(null);
 const selectedUser = ref(null);
-const HISTORY_KEY = 'admin_search_history_v1';
-const searchHistory = ref([]);
-const showHistoryDropdown = ref(false);
 const datePreset = ref('');
 const dateFrom = ref('');
 const dateTo = ref('');
+
+const {
+    searchHistory,
+    showHistoryDropdown,
+    loadSearchHistory,
+    saveSearchHistory,
+    removeHistoryItem,
+    closeHistoryWithDelay
+} = useSearchHistory();
 
 const pagination = ref({
     current_page: 1,
@@ -40,10 +52,18 @@ const pagination = ref({
     per_page: 5
 });
 
+const pageInput = ref(1);
 const provinsiFilter = ref([]);
 const kotaFilter = ref([]);
 const kecamatanFilter = ref([]);
 const kelurahanFilter = ref([]);
+
+const wilayahFilterAktif = computed(() => ({
+    provinsi: provinsiFilter.value,
+    kota: kotaFilter.value,
+    kecamatan: kecamatanFilter.value,
+    kelurahan: kelurahanFilter.value
+}));
 
 const kategoriLokasiAktif = computed(() => {
     if (kelurahanFilter.value.length > 0) return 'kelurahan';
@@ -61,7 +81,7 @@ const isStrictSearch = ref(false);
 
 const {
     searchQuery, debouncedSearchQuery, roleFilter,
-    sortBy, sortDir, ubahSort
+    sortBy, sortDir, ubahSort, setSearchTanpaDebounce
 } = useSearchAndFilter();
 
 const { hapusUser, resetSandi, hapusBanyak, resetSandiBanyak, kirimDataBanyak } = useUserActions(
@@ -116,7 +136,15 @@ const ambilProfilAdmin = async () => {
     if (ok) currentUser.value = data?.data?.user || data?.user || data?.data || data;
 };
 
+let activeFetchController = null;
+
 const tarikDataUser = async (page = 1) => {
+    if (activeFetchController) {
+        activeFetchController.abort();
+    }
+    const controller = new AbortController();
+    activeFetchController = controller;
+    centang.value = [];
     isLoading.value = true;
 
     const params = new URLSearchParams({
@@ -153,7 +181,8 @@ const tarikDataUser = async (page = 1) => {
         }
     }
 
-    const { ok, data } = await api.get(`/admin/users?${params.toString()}`);
+    const { ok, data, aborted } = await api.get(`/admin/users?${params.toString()}`, { signal: controller.signal });
+    if (aborted || activeFetchController != controller) return;
 
     if (ok) {
         users.value = data?.data?.data || [];
@@ -165,6 +194,7 @@ const tarikDataUser = async (page = 1) => {
         pagination.value.last_page = data?.data?.last_page || 1;
         pagination.value.total = data?.data?.total || 0;
         pagination.value.per_page = data?.data?.per_page || 5;
+        syncSearchToUrl(pagination.value.current_page);
 
         if (debouncedSearchQuery.value?.trim() && users.value.length > 0) {
             saveSearchHistory(debouncedSearchQuery.value);
@@ -182,13 +212,41 @@ const tarikDataUser = async (page = 1) => {
     isLoading.value = false;
 };
 
+const {
+    syncSearchToUrl,
+    readStateFromUrl,
+    getIsHydrating,
+    setHydrating
+} = useAdminSyncUrl({
+    route,
+    router,
+    searchQuery,
+    debouncedSearchQuery,
+    isStrictSearch,
+    roleFilter,
+    provinsiFilter,
+    kotaFilter,
+    kecamatanFilter,
+    kelurahanFilter,
+    sortBy,
+    sortDir,
+    datePreset,
+    dateFrom,
+    dateTo,
+    pagination,
+    pageInput,
+    setSearchTanpaDebounce,
+    onUrlChange: tarikDataUser
+});
+
 watch([debouncedSearchQuery, roleFilter, sortBy, sortDir], () => {
+    if (getIsHydrating()) return;
     tarikDataUser(1);
 });
 
-watch(debouncedSearchQuery, (val) => {
+watch(debouncedSearchQuery, () => {
+    if (getIsHydrating()) return;
     isStrictSearch.value = false;
-    syncSearchToUrl(val);
 });
 
 const gantiHalaman = (page) => {
@@ -197,8 +255,6 @@ const gantiHalaman = (page) => {
         tarikDataUser(page);
     }
 };
-
-const pageInput = ref(1);
 
 const loncatHalaman = () => {
     const target = Number(pageInput.value);
@@ -214,9 +270,10 @@ const loncatHalaman = () => {
 };
 
 const ubahPerPage = () => {
+    pagination.value.per_page = newPerPage;
     pagination.value.current_page = 1;
     tarikDataUser(1);
-}
+};
 
 const ubahDatePreset = () => {
     if (datePreset.value !== 'custom') {
@@ -233,76 +290,19 @@ const terapkanCustomDate = () => {
     tarikDataUser(1);
 };
 
-const activeFilterChips = computed(() => {
-    const chips = [];
-
-    if (debouncedSearchQuery.value?.trim()) {
-        chips.push({
-            type: 'search',
-            value: debouncedSearchQuery.value.trim(),
-            label: `Cari : "${debouncedSearchQuery.value.trim()}"`
-        });
-    }
-
-    if (roleFilter.value) {
-        const roles = Array.isArray(roleFilter.value) ? roleFilter.value : [roleFilter.value];
-        roles.forEach(role => {
-            if (role) {
-                chips.push({
-                    type: 'role',
-                    value: role,
-                    label: `Role : ${role.toUpperCase()}`
-                });
-            }
-        });
-    }
-
-    provinsiFilter.value.forEach(item => {
-        chips.push({ type: 'provinsi', value: item, label: `provinsi: ${item}` });
-    });
-    kotaFilter.value.forEach(item => {
-        chips.push({ type: 'kota', value: item, label: `kota: ${item}` });
-    });
-    kecamatanFilter.value.forEach(item => {
-        chips.push({ type: 'kecamatan', value: item, label: `kecamatan: ${item}` });
-    });
-    kelurahanFilter.value.forEach(item => {
-        chips.push({ type: 'kelurahan', value: item, label: `kelurahan: ${item}` });
-    });
-
-    if (datePreset.value) {
-        const labelPreset = {
-            today: 'Join: Hari Ini',
-            '7_days': 'Join: 7 Hari Terakhir',
-            '30_days': 'Join: 30 Hari Terakhir',
-            this_month: 'Join: Bulan Ini',
-            custom: `Join: ${dateFrom.value || '...'} s/d ${dateTo.value || '...'}`
-        };
-
-        if (datePreset.value !== 'custom' || dateFrom.value || dateTo.value) {
-            chips.push({
-                type: 'date',
-                value: datePreset.value,
-                label: labelPreset[datePreset.value] || 'Join: Filter Tanggal'
-            });
-        }
-    }
-    return chips;
-});
-
 const hapusSatuFilter = (chip) => {
     if (chip.type === 'search') {
         searchQuery.value = '';
         isStrictSearch.value = false;
         return;
-    };
-
+    }
     if (chip.type === 'role') {
         roleFilter.value = '';
         pagination.value.current_page = 1;
         return;
-    };
+    }
 
+    const orderWilayah = ['provinsi', 'kota', 'kecamatan', 'kelurahan'];
     const mapWilayah = {
         provinsi: provinsiFilter,
         kota: kotaFilter,
@@ -310,12 +310,24 @@ const hapusSatuFilter = (chip) => {
         kelurahan: kelurahanFilter
     };
 
-    if (mapWilayah[chip.type]) {
-        mapWilayah[chip.type].value = mapWilayah[chip.type].value.filter(item => item !== chip.value);
+    const currentIdx = orderWilayah.indexOf(chip.type);
+    if (currentIdx !== -1) {
+        mapWilayah[chip.type].value = mapWilayah[chip.type].value.filter(
+            item => item !== chip.value
+        );
+
+        const prefix = `${chip.value}|`;
+        for (let i = currentIdx + 1; i < orderWilayah.length; i++) {
+            const childKey = orderWilayah[i];
+            mapWilayah[childKey].value = mapWilayah[childKey].value.filter(
+                childItem => !childItem.startsWith(prefix)
+            );
+        }
+
         pagination.value.current_page = 1;
         tarikDataUser(1);
         return;
-    };
+    }
 
     if (chip.type === 'date') {
         datePreset.value = '';
@@ -341,69 +353,12 @@ const resetSemuaFilter = () => {
     tarikDataUser(1);
 };
 
-const syncSearchToUrl = (keyword) => {
-    const url = new URL(window.location.href);
-    const trimmed = keyword?.trim();
-
-    if (trimmed) {
-        url.searchParams.set('search', trimmed);
-    } else {
-        url.searchParams.delete('search');
-    }
-    window.history.replaceState({}, '', url.toString());
-};
-
-const readSearchFromUrl = () => {
-    const params = new URLSearchParams(window.location.search);
-    const initialSearch = params.get('search')?.trim();
-
-    if (initialSearch) {
-        searchQuery.value = initialSearch;
-        debouncedSearchQuery.value = initialSearch;
-    }
-};
-
-const loadSearchHistory = () => {
-    try {
-        const raw = localStorage.getItem(HISTORY_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        searchHistory.value = Array.isArray(parsed) ? parsed : [];
-    } catch {
-        searchHistory.value = [];
-    }
-};
-
-const saveSearchHistory = (keyword) => {
-    const clean = keyword?.trim();
-    if (!clean) return;
-
-    const updated = [
-        clean,
-        ...searchHistory.value.filter(item => item.toLowerCase() !== clean.toLowerCase())
-    ].slice(0.5);
-
-    searchHistory.value = updated;
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
-};
-
-const removeHistoryItem = (keyword) => {
-    searchHistory.value = searchHistory.value.filter(item => item !== keyword);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(searchHistory.value));
-};
-
 const applySearchKeyword = (keyword) => {
     searchQuery.value = keyword;
     showHistoryDropdown.value = false;
 };
 
-const closeHistoryWithDelay = () => {
-    setTimeout(() => {
-        showHistoryDropdown.value = false;
-    }, 150);
-};
-
 const handleSort = (kolom) => {
-    console.log("Tombol judul tabel diklik! Mengurutkan kolom: ", kolom);
     ubahSort(kolom);
     pagination.value.current_page = 1;
 };
@@ -424,16 +379,16 @@ const bukaModalEdit = (user) => {
 };
 
 const bukaModalview = (user) => {
-    console.log("asdasdsauojd", user.name);
     userToView.value = user;
     modalViewBuka.value = true;
 };
 
 onMounted(async () => {
     loadSearchHistory();
-    readSearchFromUrl();
+    const initialPage = readStateFromUrl();
     await ambilProfilAdmin();
-    tarikDataUser(1);
+    await tarikDataUser(initialPage);
+    setHydrating(false);
 });
 </script>
 
@@ -495,9 +450,8 @@ onMounted(async () => {
                         <option value="user">HANYA USER</option>
                     </select>
 
-                    <ModalFilterDropdown v-model:provinsi="provinsiFilter"
-                        v-model:kota="kotaFilter" v-model:kecamatan="kecamatanFilter"
-                        v-model:kelurahan="kelurahanFilter" @apply="pagination.current_page = 1;
+                    <ModalFilterDropdown v-model:provinsi="provinsiFilter" v-model:kota="kotaFilter"
+                        v-model:kecamatan="kecamatanFilter" v-model:kelurahan="kelurahanFilter" @apply="pagination.current_page = 1;
                         tarikDataUser(1)" />
 
                     <select v-model="datePreset" @change="ubahDatePreset"
@@ -523,17 +477,17 @@ onMounted(async () => {
                         <div v-if="showHistoryDropdown && searchHistory.length > 0"
                             class="absolute top-full left-0 w-64 bg-[#FBF6EA] mt-1 border-2 border-[#2B2318] shadow-md z-30">
                             <div
-                                class="px-3 py-1.5 text-[12px] uppercase font-white tracking-wider bg-[#6B6045] border-b border-[#2B2318]/20">
+                                class="px-3 py-1.5 text-[12px] uppercase text-white tracking-wider bg-[#6B6045] border-b border-[#2B2318]/20">
                                 Pencarian Terakhir
                             </div>
                             <div v-for="item in searchHistory" :key="item"
-                                class="flex item-center justify-between px-3 py-1.5 text-xs hover:bg-[#EDE0BC] cursor-pointer">
+                                class="flex items-center justify-between px-3 py-1.5 text-xs hover:bg-[#EDE0BC] cursor-pointer">
                                 <button type="button" @mousedown.prevent="applySearchKeyword(item)"
-                                    class="text-left flex-1 semibold truncate">
+                                    class="text-left flex-1 font-semibold truncate">
                                     {{ item }}
                                 </button>
                                 <button type="button" @mousedown.prevent="removeHistoryItem(item)"
-                                    class="ml-2 text-[#6B6045] hover:text-red-500 font-bold" tittle="Hapus riwayat">
+                                    class="ml-2 text-[#6B6045] hover:text-red-500 font-bold" title="Hapus riwayat">
                                     X
                                 </button>
                             </div>
@@ -565,30 +519,19 @@ onMounted(async () => {
                 </button>
             </div>
 
-            <div v-if="activeFilterChips.length > 0"
-                class="mb-3 flex flex-wrap items-center gap-1.5 px-2.5 py-1 border-2 border-[#2B2318] bg-[#FBF6EA]">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-[#6B6045]">
-                        Filter Aktif :
-                    </span>
-
-                    <span v-for="chip in activeFilterChips" :key="`${chip.type}-${chip.value}`"
-                        class="inline-flex items-center gap-1.5 px-2.5 h-7 border-2 border-[#2B2318] bg-[#EDE0BC] text[#2B2318] font-bold text-xs">
-                        <span>{{ chip.label }}</span>
-                        <button type="button" @click="hapusSatuFilter(chip)"
-                            class="ml-0.5 px-1 text-[#2B2318] hover:text-red-600 font-black cursor-pointer"
-                            title="Hapus Filter Ini">
-                            X
-                        </button>
-                    </span>
-                </div>
-
-                <button type="button" @click="resetSemuaFilter"
-                    class="px-3 py-1 border-2 border-[#2B2318] bg-[#FF4747] hover:bg-red-500 text-black text-[10px] font-black uppercase tracking-wider shrink-0 transition-colors cursor pointer">
-                    Reset Semua
-                </button>
-
-            </div>
+            <AdminActiveFilters
+            :search-query="debouncedSearchQuery"
+            :role-filter="roleFilter"
+            :provinsi-filter="provinsiFilter"
+            :kota-filter="kotaFilter"
+            :kecamatan-filter="kecamatanFilter"
+            :kelurahan-filter="kelurahanFilter"
+            :date-preset="datePreset"
+            :date-from="dateFrom"
+            :date-to="dateTo"
+            @remove="hapusSatuFilter"
+            @reset="resetSemuaFilter"
+            />
 
             <div v-if="!isLoading && debouncedSearchQuery"
                 class="mb-3 flex items-center justify-between gap-4 px-4 py-2.5 border-2 border-[#2B2318] bg-[#FBF6EA] text-xs shadow-sm">
@@ -625,62 +568,19 @@ onMounted(async () => {
             <UserTable :users="users" :is-loading="isLoading" :selected-users="centang"
                 @update:selected="centang = $event" :current-user="currentUser" :sort-by="sortBy" :sort-dir="sortDir"
                 :current-page="pagination.current_page" :per-page="pagination.per_page"
-                :kategori-lokasi="kategoriLokasiAktif" :search-keyword="searchQuery" :is-typo-fallback="isTypoFallback"
-                :suggested-search="suggestedSearch" @sort="handleSort" @edit="bukaModalEdit" @view="bukaModalview"
-                @delete="hapusUser" @reset-sandi="resetSandi" />
+                :kategori-lokasi="kategoriLokasiAktif" :wilayah-filters="wilayahFilterAktif"
+                :search-keyword="searchQuery" :is-typo-fallback="isTypoFallback" :suggested-search="suggestedSearch"
+                @sort="handleSort" @edit="bukaModalEdit" @view="bukaModalview" @delete="hapusUser"
+                @reset-sandi="resetSandi" />
 
-            <div class="mt-4 flex flex-wrap justify-between items-center gap-4 text-xs">
-                <div class="flex flex-wrap items-center gap-3">
-                    <span class="font-bold text-[#2B2318]">
-                        Total <span class="font-black">{{ pagination.total }}</span> User
-                    </span>
-                    <div class="flex items-center gap-2">
-                        <span class="font-bold uppercase tracking-wider text-[#6B6045]">Tampil : </span>
-                        <select v-model.number="pagination.per_page" @change="ubahPerPage"
-                            class="h-9 px-3 border-2 border-[#2B2318] font-black text-xs bg-[#FBF6EA] hover:bg-[#EDE0BC] transition-color cursor-pointer">
-                            <option :value="5">5</option>
-                            <option :value="10">10</option>
-                            <option :value="25">25</option>
-                            <option :value="50">50</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-1.5">
-                    <button @click="gantiHalaman(1)" :disabled="pagination.current_page <= 1" title="Halaman Pertama"
-                        class="h-9 px-2.5 border-2 border-[#2B2318] font-black bg-[#FBF6EA] hover:bg-[#EDE0BC] transition-color disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ">
-                        << </button>
-
-                            <button @click="gantiHalaman(pagination.current_page - 1)"
-                                :disabled="pagination.current_page <= 1" title="Sebelumnya"
-                                class="h-9 px-2.5 border-2 border-[#2B2318] font-black bg-[#FBF6EA] hover:bg-[#EDE0BC] transition-color disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ">
-                                <- </button>
-
-                                    <div
-                                        class="h-9 px-3 border-2 border-[#2B2318] bg-[#FBF6EA] flex items-center gap-1.5 font-bold">
-                                        <span class="text-[#6B6045] uppercase">Hal</span>
-                                        <input type="number" v-model.number="pageInput" @keyup.enter="loncatHalaman"
-                                            @blur="loncatHalaman" min="1" :max="pagination.last_page"
-                                            class="w-11 h-6 text-center border-2 border-[#2B2318] bg-white font-black text-xs focus:bg-[#EDE0BC] [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                                        <span class="text-[#6B6045]">Dari <strong class="text-[#2B2318]">{{
-                                            pagination.last_page }}</strong></span>
-                                    </div>
-
-                                    <button @click="gantiHalaman(pagination.current_page + 1)"
-                                        :disabled="pagination.current_page >= pagination.last_page" title="Berikutnya"
-                                        class="h-9 px-2.5 border-2 border-[#2B2318] font-black bg-[#FBF6EA] hover:bg-[#EDE0BC] transition-color disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ">
-                                        ->
-                                    </button>
-
-                                    <button @click="gantiHalaman(pagination.last_page)"
-                                        :disabled="pagination.current_page >= pagination.last_page"
-                                        title="Halaman Terakhir"
-                                        class="h-9 px-2.5 border-2 border-[#2B2318] font-black bg-[#FBF6EA] hover:bg-[#EDE0BC] transition-color disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ">
-                                        >>
-                                    </button>
-                </div>
-            </div>
-
+            <AdminPagination 
+            :current-page="pagination.current_page"
+            :last-page="pagination.last_page"
+            :total="pagination.total"
+            :per-page="pagination.per_page"
+            @page-change="gantiHalaman"
+            @update:per-page="ubahPerPage"
+            />
 
         </main>
 

@@ -1,31 +1,65 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import Register from './views/Auth/Register.vue';
 import NProgress from 'nprogress';
 import 'nprogress/nprogress.css';
-import Login from './views/Auth/Login.vue';
-import Forgotpw from './views/Auth/forgotpw.vue';
-import Admin from './views/pages/Admin.vue';
-import Index from './views/pages/index.vue';
-import Profile from './views/pages/profile.vue';
-import Verification from './components/Auth/Verification.vue';
-import AfterRegister from './views/Auth/AfterRegister.vue';
 
+const APP_NAME = 'Portal Aplikasi';
 
+const getDefaultRoute = () => {
+    const token = localStorage.getItem('JWT_T');
+    const userRole = localStorage.getItem('USER_ROLE');
+    if (!token) return '/login';
+    return userRole === 'admin' ? '/admin' : '/index';
+};
 
 const routes = [
-    { path: '/register', component: Register, meta: { requiresGuest: true } },
-    { path: '/after-register', component: AfterRegister, meta: { requiresGuest: true } },
-    { path: '/login', component: Login, meta: { requiresGuest: true } },
-    { path: '/verifikasi-email/:id/:hash', name: 'email-verification', component: Verification, meta: { requiresAuth: false } },
-    { path: '/forgotpw', component: Forgotpw, meta: { requiresGuest: true } },
-    { path: '/admin', component: Admin, meta: { requiresAuth: true, requiresAdmin: true } },
-    { path: '/index', component: Index, meta: { requiresAuth: true, requiresUser: true } },
-    { path: '/profile', component: Profile, meta: { requiresAuth: true } }
+    { path: '/', redirect: getDefaultRoute },
+    {
+        path: '/register',
+        component: () => import('./views/Auth/Register.vue'),
+        meta: { requiresGuest: true, title: 'Daftar' }
+    },
+    {
+        path: '/after-register',
+        component: () => import('./views/Auth/AfterRegister.vue'),
+        meta: { requiresGuest: true, title: 'Verifikasi Email' }
+    },
+    {
+        path: '/login',
+        component: () => import('./views/Auth/Login.vue'),
+        meta: { requiresGuest: true, title: 'Masuk' }
+    },
+    {
+        path: '/verifikasi-email/:id/:hash',
+        name: 'email-verification',
+        component: () => import('./components/Auth/Verification.vue'),
+        meta: { requiresAuth: false, title: 'Aktivasi Akun' }
+    },
+    {
+        path: '/forgotpw',
+        component: () => import('./views/Auth/forgotpw.vue'),
+        meta: { requiresGuest: true, title: 'Lupa Kata Sandi' }
+    },
+    {
+        path: '/admin',
+        component: () => import('./views/pages/Admin.vue'),
+        meta: { requiresAuth: true, requiresAdmin: true, title: 'Panel Admin' }
+    },
+    {
+        path: '/index',
+        component: () => import('./views/pages/index.vue'),
+        meta: { requiresAuth: true, requiresUser: true, title: 'Beranda' }
+    },
+    {
+        path: '/profile',
+        component: () => import('./views/pages/profile.vue'),
+        meta: { requiresAuth: true, title: 'Profil & Keamanan' }
+    },
+    { path: '/:pathMatch(.*)*', redirect: getDefaultRoute }
 ];
 
 const router = createRouter({
     history: createWebHistory(),
-    routes: routes,
+    routes
 });
 
 NProgress.configure({
@@ -35,32 +69,24 @@ NProgress.configure({
     trickleSpeed: 200
 });
 
-
-router.beforeEach((to, from, next) => {
+router.beforeEach((to) => {
     const token = localStorage.getItem('JWT_T');
     const userRole = localStorage.getItem('USER_ROLE');
     NProgress.start();
 
-    if (to.meta.requiresAuth && !token) {
-        return next('/login');
-    }
-    if (to.meta.requiresGuest && token) {
-        return next(userRole === 'admin' ? '/admin' : '/index');
-    }
-    if (to.meta.requiresAdmin && userRole !== 'admin') {
-        return next('/index');
-    }
-    if (to.meta.requiresUser && userRole === 'admin') {
-        return next('/admin');
-    }
-    next();
+    if (to.meta.requiresAuth && !token) return '/login';
+    if (to.meta.requiresGuest && token) return userRole === 'admin' ? '/admin' : '/index';
+    if (to.meta.requiresAdmin && userRole !== 'admin') return '/index';
+    if (to.meta.requiresUser && userRole === 'admin') return '/admin';
 });
 
-router.afterEach(() => {
+router.afterEach((to) => {
+    document.title = to.meta.title ? `${to.meta.title} — ${APP_NAME}` : APP_NAME;
     NProgress.done();
-})
+});
 
 router.onError(() => {
     NProgress.done();
-})
+});
+
 export default router;
