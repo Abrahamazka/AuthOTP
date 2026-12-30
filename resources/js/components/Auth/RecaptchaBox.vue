@@ -2,11 +2,11 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 
 const containerRef = ref(null);
-const widgetId = reff(null);
+const widgetId = ref(null);
 let retryTimer = null;
 let isUnmounted = false;
 
-const sitekey = import.meta.env.VITE.RECAPTCHA_SITE_KEY;
+const sitekey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
 
 const renderWidget = () => {
     if (isUnmounted) return;

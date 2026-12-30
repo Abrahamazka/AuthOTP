@@ -1,10 +1,12 @@
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick } from 'vue';
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../services/api';
 import NProgress from 'nprogress';
-import 'nprogress/nprogress.css';
-import Swal from 'sweetalert2';
+import RecaptchaBox from './RecaptchaBox.vue';
+import { useCountdown } from '../../composables/useCountdown';
+import { toast } from '../../utils/toast';
+import { handleUnverifiedAccount } from '../../utils/handleUnverifiedAccount';
 
 const emit = defineEmits(['notify']);
 const router = useRouter();
@@ -14,23 +16,12 @@ const formEmail = ref('');
 const formOtp = ref('');
 const isLoading = ref(false);
 const isLoadingre = ref(false);
-const countdown = ref(0);
-let timer = null;
-let captchaWidgetId = null;
 
-const startCountdown = (seconds = 60) => {
-    countdown.value = seconds;
-    if (timer) clearInterval(timer);
-    timer = setInterval(() => {
-        if (countdown.value > 0) countdown.value--;
-        else clearInterval(timer);
-    }, 1000);
-};
-
-onUnmounted(() => { if (timer) clearInterval(timer); });
+const captchaRef = ref(null);
+const { countdown, start: startCountdown } = useCountdown();
 
 const handleRequestOtp = async () => {
-    const captchaT = window.grecaptcha && captchaWidgetId !== null ? window.grecaptcha.getResponse(captchaWidgetId) : '';
+    const captchaT = captchaRef.value?.getResponse() || '';
     if (!captchaT) {
         emit('notify', { pesan: 'Mohon centang ReCAPTCHA terlebih dahulu!', tipe: 'error' });
         return;
@@ -47,9 +38,9 @@ const handleRequestOtp = async () => {
     NProgress.done();
 
     if (status === 429) {
-        emit('notify', { pesan: 'Terlalu banyak percobaan! Mohon tunggu selama lima menit untuk bisa mencoba lagi.', tipe: 'error' });
+        emit('notify', { pesan: 'Terlalu banyak percobaan!  Mohon tunggu beberapa saat sebelum mencoba lagi.', tipe: 'error' });
         isLoading.value = false;
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
+        captchaRef.value?.reset();
         return;
     }
 
@@ -58,50 +49,12 @@ const handleRequestOtp = async () => {
         emit('notify', { pesan: 'Kode OTP berhasil dikirim!', tipe: 'sukses' });
         startCountdown(60);
     } else if (status === 403 && data?.unverified) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'Akun belum aktif',
-            text: data.message,
-            showCancelButton: true,
-            confirmButtonText: 'Kirim ulang email verifikasi',
-            cancelButtonText: 'Tutup',
-            confirmButtonColor: '#171A33',
-            cancelButtonColor: '#6B7280'
-        }).then(async (res) => {
-            if (res.isConfirmed) {
-                NProgress.start();
-                const resend = await api.post('/email/resend-verification', { email: formEmail.value });
-                NProgress.done();
-
-                if (resend.status === 429) {
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Mohon Tunggu',
-                        text: 'Anda terlalu sering meminta link verifikasi. Silakan tunggu beberapa menit sebelum mencoba lagi.',
-                        confirmButtonColor: '#171A33'
-                    });
-                } else if (resend.ok) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Berhasil',
-                        text: resend.data?.message || 'Berhasil mengirim ulang Link ke email!',
-                        confirmButtonColor: '#171A33'
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Gagal',
-                        text: resend.data?.message || 'Gagal mengirim ulang email.',
-                        confirmButtonColor: '#171A33'
-                    });
-                }
-            }
-        });
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
+        await handleUnverifiedAccount(formEmail.value, data.message);
+        captchaRef.value?.reset();
     } else {
-        const errDetail = data?.errors ? Object.values(data.errors).flat().join(', ') : data?.message;
+        const errDetail = data?.errors ? Object.values(data.errors).flat() : data?.message;
         emit('notify', { pesan: errDetail || 'Gagal mengirim OTP.', tipe: 'error' });
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
+        captchaRef.value?.reset();
     }
     isLoading.value = false;
 };
@@ -116,9 +69,8 @@ const handleResendOtp = async () => {
     NProgress.done();
 
     if (status === 429) {
-        emit('notify', { pesan: 'Terlalu banyak request! Mohon tunggu selama lima menit untuk bisa mencoba lagi.', tipe: 'error' });
+        emit('notify', { pesan: 'Terlalu banyak percobaan! Mohon tunggu beberapa saat sebelum mencoba lagi.', tipe: 'error' });
         isLoadingre.value = false;
-        if (window.grecaptcha) window.grecaptcha.reset(captchaWidgetId);
         return;
     }
 
@@ -149,27 +101,16 @@ const handleVerifyOtp = async () => {
     NProgress.done();
 
     if (status === 429) {
-        emit('notify', { pesan: 'Terlalu banyak percobaan! Tunggu 5 menit.', tipe: 'error' });
+        emit('notify', { pesan: 'Terlalu banyak percobaan! Mohon tunggu beberapa saat sebelum mencoba lagi.', tipe: 'error' });
         isLoading.value = false;
         return;
     }
-
-    const result = Swal.mixin({
-        toast: true,
-        position: "top-right",
-        showConfirmButton: false,
-        timer: 3000,
-        timerProgressBar: true
-    });
 
     if (ok) {
         localStorage.setItem('JWT_T', data.token);
         localStorage.setItem('USER_ROLE', data.user.role);
 
-        result.fire({
-            icon: "success",
-            title: 'Login sukses! Anda akan dialihkan...'
-        });
+        toast.success('Login sukses! Anda akan dialihkan...', 3000);
 
         setTimeout(() => {
             router.replace(data.user.role === 'admin' ? '/admin' : '/index');
@@ -179,88 +120,68 @@ const handleVerifyOtp = async () => {
         let pesanError = data?.message || 'Kode OTP tidak valid atau sudah kedaluwarsa.';
 
         if (data?.errors) {
-            pesanError = Object.values(data.errors).flat().join('<br>');
+            pesanError = Object.values(data.errors).flat();
         }
         emit('notify', { pesan: pesanError, tipe: 'error' });
     }
 
     isLoading.value = false;
 };
-
-onMounted(() => {
-    nextTick(() => {
-        if (window.grecaptcha && window.grecaptcha.render) {
-            const captchaEl = document.getElementById('recaptcha-otp');
-            if (captchaEl && !captchaEl.hasChildNodes()) {
-                captchaWidgetId = window.grecaptcha.render(captchaEl, {
-                    sitekey: '6LdkeHYtAAAAAAhlwlAwnsdTdAOs4N6GTu1kiyCJ'
-                });
-            }
-        }
-    });
-});
-
 </script>
 
 <template>
     <div>
-        <form v-if="tahap === 1" @submit.prevent class="space-y-4">
+        <form v-if="tahap === 1" @submit.prevent="handleRequestOtp" class="space-y-4">
             <div>
-                <label for="email-otp" class="block text-sm font-medium text-gray-800">Email</label>
-                <input type="email" id="email-otp" required v-model="formEmail"
-                    class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                    placeholder="contoh@gmail.com">
+                <label for="email-otp" class="block text-[13px] font-medium text-ink mb-1.5">Email</label>
+                <input type="email" id="email-otp" required v-model="formEmail" autocomplete="email"
+                    class="h-10 block w-full px-3 bg-white border border-line rounded-ctrl text-[13px] text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink transition-colors"
+                    placeholder="nama@domain.com">
             </div>
 
-            <div id="recaptcha-otp" class="flex justify-center"></div>
-
-            <div class="mt-4">
-                <button type="button" @click="handleRequestOtp" :disabled="isLoading"
-                    class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#171A33] hover:bg-gray-800 transition-colors">
-                    {{ isLoading ? 'Mengirim...' : 'Kirim Kode OTP' }}
-                </button>
-            </div>
-
-            <p class="text-center text-sm font-semibold">Belum ada akun? <router-link to="/register"
-                    class="text-blue-500 hover:text-blue-800">Register disini</router-link></p>
+            <RecaptchaBox ref="captchaRef" />
+            <button type="submit" :disabled="isLoading"
+                class="w-full h-10 flex items-center justify-center rounded-ctrl text-[13px] font-medium text-surface bg-accent hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
+                {{ isLoading ? 'Mengirim...' : 'Kirim kode OTP' }}
+            </button>
         </form>
 
         <form v-if="tahap === 2" @submit.prevent="handleVerifyOtp" class="space-y-4">
-            <div class="border p-2 rounded-md text-center">
-                <p class="text-xs text-gray-700 font-medium">Kode OTP telah dikirim ke email Anda.</p>
-                <p class="text-[10px] text-red-600 uppercase mt-1 tracking-wider font-bold">
-                    Kode hanya berlaku selama 1 menit!
+            <div class="bg-surface-alt border border-line rounded-ctrl px-3 py-2.5 text-center">
+                <p class="text-[12px] text-ink-secondary">
+                    Kode 8 Digit dikirim ke <span class="text-ink font-medium">{{ formEmail }}</span>
+                </p>
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-danger mt-1">
+                    Berlaku 1 menit
                 </p>
             </div>
 
             <div>
-                <label for="otp" class="block text-sm font-medium text-gray-800 text-center mb-1">Masukkan 8 Digit Kode
-                    OTP</label>
+                <label for="otp"
+                    class="block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted text-center mb-1.5">
+                    Kode OTP (8 Digit)</label>
                 <input type="text" id="otp" v-model="formOtp" required maxlength="8" inputmode="numeric"
-                    @input="formOtp = formOtp.replace(/[^0-9]/g, '')"
-                    class="mt-1 mx-auto block w-3/4 text-center tracking-[0.5em] text-lg font-bold px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-green-500 focus:border-green-500"
-                    placeholder="12345678">
+                    @input="formOtp = formOtp.replace(/[^0-9]/g, '')" autocomplete="one-time-code"
+                    class="w-full h-12 text-center font-mono text-xl font-sembold tabular-nums tracking-[0.35em] px-3 bg-white border border-line rounded-ctrl text-ink placeholder:text-ink-muted/60 focus:outline-none focus:border-ink transition-colors"
+                    placeholder="00000000">
             </div>
 
             <button type="submit" :disabled="isLoading || isLoadingre"
-                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#171A33] cursor-pointer disabled:cursor-not-allowed hover:bg-gray-800 transition-colors">
+                class="w-full h-10 flex items-center justify-center rounded-ctrl text-[13px] font-medium text-surface bg-accent hover:bg-accent-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
                 {{ isLoading ? 'Memverifikasi...' : 'Verifikasi & Masuk' }}
             </button>
 
-            <div class="text-center text-sm text-gray-600 mt-3">
-                <span>Belum dapat kode? </span>
+            <div class="flex items-center justify-between text-[12px] text-ink-secondary pt-1">
+                <button type="button" @click="tahap = 1; formOtp = ''"
+                    class="text-ink-secondary hover:text-ink underline underline-offset-2 cursor-pointer">
+                    Ubah Email
+                </button>
                 <button type="button" @click="handleResendOtp" :disabled="countdown > 0 || isLoadingre"
-                    :class="countdown > 0 ? 'text-gray-400 cursor-not-allowed' : 'text-blue-600 hover:underline font-semibold'">
-                    {{ isLoadingre ? 'Mengirim Ulang...' : (countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim Ulang OTP')}}
+                    :class="countdown > 0 || isLoadingre ? 'text-ink-muted cursor-not-allowed' : 'text-ink font-semibold hover:underline cursor-pointer'"
+                    class="font-mono text-[11px] tabular-nums">
+                    {{ isLoadingre ? 'Mengirim...' : (countdown > 0 ? `Kirim ulang (${countdown}s)` : 'Kirim ulang OTP') }}
                 </button>
             </div>
-
-            <p class="text-center text-xs text-gray-500 mt-2">
-                Salah email?
-                <button type="button" @click="tahap = 1" class="text-gray-700 underline font-medium hover:text-black">
-                    Kembali
-                </button>
-            </p>
         </form>
     </div>
 </template>
